@@ -22,3 +22,7 @@ gem "isodoc", "~> 3.7.9" # rt-pubid-2-migration is released
 gem "pubid", "~> 2.0"
 
 gem "relaton", "~> 3.1.8"
+
+# kaleidl loads the LADL label-style profile carried as data under lib/
+# (metanorma-document#215 item 5); dev-bundle test dependency only
+gem "kaleidl", "~> 0.1"
