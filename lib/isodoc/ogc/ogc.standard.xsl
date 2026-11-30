@@ -446,7 +446,9 @@
 							<xsl:with-param name="num" select="$num"/>
 						</xsl:call-template>
 
-						<xsl:call-template name="inner-cover-page"/>
+						<xsl:call-template name="inner-cover-pages">
+							<xsl:with-param name="num" select="$num"/>
+						</xsl:call-template>
 
 						<xsl:variable name="color_design_light">
 							<xsl:call-template name="getVariable"><xsl:with-param name="variable">color_design_light</xsl:with-param></xsl:call-template>
@@ -1401,7 +1403,7 @@
 	<!-- ============================= -->
 
 	<!-- element with title -->
-	<xsl:template match="*[mn:title or mn:fmt-title][not(@type = 'toc')]" mode="contents">
+	<xsl:template match="*[mn:title or mn:fmt-title][not(@type = 'toc')]" mode="contents" name="title_contents">
 		<xsl:variable name="level">
 			<xsl:call-template name="getLevel">
 				<xsl:with-param name="depth" select="mn:fmt-title/@depth | mn:title/@depth"/>
@@ -3949,6 +3951,13 @@
 	<xsl:template name="cover-pages">
 		<xsl:param name="num"/>
 		<xsl:call-template name="cover-page">
+			<xsl:with-param name="num" select="$num"/>
+		</xsl:call-template>
+	</xsl:template>
+
+	<xsl:template name="inner-cover-pages">
+		<xsl:param name="num"/>
+		<xsl:call-template name="inner-cover-page">
 			<xsl:with-param name="num" select="$num"/>
 		</xsl:call-template>
 	</xsl:template>
