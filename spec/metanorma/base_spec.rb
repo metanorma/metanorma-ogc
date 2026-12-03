@@ -644,10 +644,14 @@ RSpec.describe Metanorma::Ogc do
     Asciidoctor.convert(input, *OPTIONS)
 
     html = File.read("test.html", encoding: "utf-8")
-    expect(html).to match(%r[\bpre[^{]+\{[^{]+font-family: Andale Mono;]m)
-    expect(html).to match(%r[ div[^{]+\{[^}]+font-family: Zapf Chancery;]m)
+    # A font family name with spaces must be quoted to be valid CSS: isodoc
+    # routes the font attributes through quote_css_font, so the declared
+    # families arrive here quoted. The document attributes are honoured
+    # exactly as before — only the emitted CSS is well-formed now.
+    expect(html).to match(%r[\bpre[^{]+\{[^{]+font-family: "Andale Mono";]m)
+    expect(html).to match(%r[ div[^{]+\{[^}]+font-family: "Zapf Chancery";]m)
     expect(html)
-      .to match(%r[h1, h2, h3, h4, h5, h6 \{[^}]+font-family: Comic Sans;]m)
+      .to match(%r[h1, h2, h3, h4, h5, h6 \{[^}]+font-family: "Comic Sans";]m)
   end
 
   it "processes examples" do
@@ -789,10 +793,8 @@ RSpec.describe Metanorma::Ogc do
             </dd>
             <dt anchor="symbol-n" id="_">
                <stem block="false" type="MathML">
-                  <math xmlns="http://www.w3.org/1998/Math/MathML">
-                     <mstyle displaystyle="false">
-                        <mi>n</mi>
-                     </mstyle>
+                  <math xmlns="http://www.w3.org/1998/Math/MathML" displaystyle="false">
+                     <mi>n</mi>
                   </math>
                   <asciimath>n</asciimath>
                </stem>
