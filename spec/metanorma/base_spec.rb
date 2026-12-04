@@ -325,7 +325,7 @@ RSpec.describe Metanorma::Ogc do
           </person>
         </contributor>
         <contributor>
-          <role type="editor"/>
+          <role type="author"/>
           <person>
             <name>
               <forename>Barney</forename>
