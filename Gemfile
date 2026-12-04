@@ -6,7 +6,7 @@ gemspec
 # TEMPORARY cross-PR pins (metanorma-core#18 wave) — identical block in
 # every adoption PR; delete when the branches release.
 gem "metanorma-core", "~> 0.2.7" # published flavor/taste table (metanorma-core#18)
-gem "metanorma-standoc", "~> 3.5.7" # feat/move-standard-document is released
+gem "metanorma-standoc", "~> 3.5.42"
 gem "metanorma-document", "~> 0.5.15" # feat/model-validation-l1-declarations is released
 # 0.1.5 carries the ceradoc migration (coradoc → coridoc → ceradoc,
 # 2026-11-25): the descriptions renderer converts through the ceradoc
