@@ -35,13 +35,19 @@
   -->
 
   <div class="authors">
-    {% if contributors %}
+    {% if authors and authors != empty %}
+    {% for author in authors %}
+    <span>{{ author }} <span class="roletag">Author</span></span>
+    {% endfor %}
+    {% endif %}
+
+    {% if contributors and contributors != empty %}
     {% for contributor in contributors %}
     <span>{{ contributor }} <span class="roletag">Contributor</span></span>
     {% endfor %}
     {% endif %}
 
-    {% if editors %}
+    {% if editors and editors != empty %}
     {% for editor in editors %}
     <span>{{ editor }} <span class="roletag">Editor</span></span>
     {% endfor %}

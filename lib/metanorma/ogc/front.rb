@@ -30,14 +30,26 @@ module Metanorma
         end
       end
 
+      # A personal contributor is an author unless the document says
+      # otherwise: `:role_1: editor` names the first one's role, `:role_2:`
+      # the second's, and so on. The first also answers to `:role:`, the form
+      # every document used before the roles were numbered.
       def personal_role(node, contrib, suffix)
-        type = node.attr("role#{suffix}")&.downcase || "editor"
+        type = declared_role(node, suffix)&.downcase || "author"
         if type == "contributor"
           contrib.role type: "author" do |r|
             add_noko_elem(r, "description", type)
           end
         else contrib.role type: type
         end
+      end
+
+      def declared_role(node, suffix)
+        role = node.attr("role#{suffix}")
+        return role if role
+        return unless suffix.empty?
+
+        node.attr("role_1")
       end
 
       def ogc_editor(node, xml)

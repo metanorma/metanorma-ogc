@@ -3,41 +3,46 @@ normal'><span lang="EN-GB" style='font-size:18.0pt;mso-no-proof:yes'>Open Geospa
 style='mso-bidi-font-weight:normal'><span lang="EN-GB" style='font-size:14.0pt'><o:p></o:p></span></b></p>
 
 <p class="MsoNormal" align="right" style='text-align:right'><span lang="EN-GB"
-style='mso-no-proof:yes;font-size:10.0pt'>Submission Date: {{ receiveddate }}</span></span></p>
+style='mso-no-proof:yes;font-size:10.0pt'>Submission Date: {{ receiveddate }}</span></p>
 
 <p class="MsoNormal" align="right" style='text-align:right'><span lang="EN-GB"
-style='mso-no-proof:yes;font-size:10.0pt'>Approval Date: {{ issueddate }}</span></span></p>
+style='mso-no-proof:yes;font-size:10.0pt'>Approval Date: {{ issueddate }}</span></p>
 
 <p class="MsoNormal" align="right" style='text-align:right'><span lang="EN-GB"
-style='mso-no-proof:yes;font-size:10.0pt'>Publication Date: {{ publisheddate }}</span></span></p>
+style='mso-no-proof:yes;font-size:10.0pt'>Publication Date: {{ publisheddate }}</span></p>
 
 <p class="MsoNormal" align="right" style='text-align:right'><span lang="EN-GB"
-style='mso-no-proof:yes;font-size:10.0pt'>External identifier of this OGC® document: {{ externalid }}</span></span></p>
+style='mso-no-proof:yes;font-size:10.0pt'>External identifier of this OGC® document: {{ externalid }}</span></p>
 
 <p class="MsoNormal" align="right" style='text-align:right'><span lang="EN-GB"
-style='mso-no-proof:yes;font-size:10.0pt'>Internal reference number of this OGC® document: {{ docnumber }}</span></span></p>
+style='mso-no-proof:yes;font-size:10.0pt'>Internal reference number of this OGC® document: {{ docnumber }}</span></p>
 
 {% if url or html %}
 <p class="MsoNormal" align="right" style='text-align:right'><span lang="EN-GB"
-style='mso-no-proof:yes;font-size:10.0pt'>URL for this OGC® document: {{ url or html }}</span></span></p>
+style='mso-no-proof:yes;font-size:10.0pt'>URL for this OGC® document: {{ url or html }}</span></p>
 {% endif %}
 
 {% if edition %}
 <p class="MsoNormal" align="right" style='text-align:right'><span lang="EN-GB"
-style='mso-no-proof:yes;font-size:10.0pt'>Version: {{ edition }}</span></span></p>
+style='mso-no-proof:yes;font-size:10.0pt'>Version: {{ edition }}</span></p>
 {% endif %}
 
 <p class="MsoNormal" align="right" style='text-align:right'><span lang="EN-GB"
-style='mso-no-proof:yes;font-size:10.0pt'>Category: {{ doctype }}</span></span></p>
+style='mso-no-proof:yes;font-size:10.0pt'>Category: {{ doctype }}</span></p>
 
-{% if contributors %}
+{% if authors and authors != empty %}
 <p class="MsoNormal" align="right" style='text-align:right'><span lang="EN-GB"
-                                                                  style='mso-no-proof:yes;font-size:10.0pt'>Contributor{% if contributors.size > 1 %}s{% endif %}: {{ contributors | join: ", " }}</span></span></p>
+                                                                  style='mso-no-proof:yes;font-size:10.0pt'>Author{% if authors.size > 1 %}s{% endif %}: {{ authors | join: ", " }}</span></p>
 {% endif %}
 
-{% if editors %}
+{% if contributors and contributors != empty %}
 <p class="MsoNormal" align="right" style='text-align:right'><span lang="EN-GB"
-                                                                  style='mso-no-proof:yes;font-size:10.0pt'>Editor{% if editors.size > 1 %}s{% endif %}: {{ editors | join: ", " }}</span></span></p>
+                                                                  style='mso-no-proof:yes;font-size:10.0pt'>Contributor{% if contributors.size > 1 %}s{% endif %}: {{ contributors | join: ", " }}</span></p>
+{% endif %}
+
+{% if editors and editors != empty %}
+<p class="MsoNormal" align="right" style='text-align:right'><span lang="EN-GB"
+                                                                  style='mso-no-proof:yes;font-size:10.0pt'>Editor{% if editors.size > 1 %}s{% endif %}: {{ editors | join: ", " }}</span></p>
 {% endif %}
 
 <p class="MsoNormal" align="center" style='text-align:center;line-height:18.0pt;margin-bottom:0.0pt'><b
