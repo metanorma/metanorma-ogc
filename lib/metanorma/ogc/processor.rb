@@ -21,8 +21,10 @@ module Metanorma
 
       def fonts_manifest
         {
-          "Lato" => nil,
-          "Lato Light" => nil,
+          # Lato Light and Lato Black are the weights 300 and 900 the
+          # stylesheets ask of the one family; the formula declares no
+          # weight for them, so the install leg asks their families
+          "Lato" => [300, 400, 700, 900],
           "Arial" => nil,
           "STIX Two Math" => nil,
           "Source Han Sans" => nil,
