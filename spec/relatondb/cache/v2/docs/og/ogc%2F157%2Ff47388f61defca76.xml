@@ -1,0 +1,47 @@
+<bibdata type="standard" schema-version="v1.5.6">
+  <fetched>2026-12-09</fetched>
+  <title language="en" script="Latn" type="title-intro">Corrigendum 1 for OGC Web Services Common Standard v2.0.0</title>
+  <title language="en" script="Latn" type="title-main">Multilingual</title>
+  <title language="en" script="Latn" type="main">Corrigendum 1 for OGC Web Services Common Standard v2.0.0 - Multilingual</title>
+  <uri type="html">https://docs.ogc.org/is/11-157/11-157/pdf</uri>
+  <docidentifier type="OGC" primary="true">11-157</docidentifier>
+  <date type="published">
+    <on>2011-10-18</on>
+  </date>
+  <contributor>
+    <role type="author"/>
+    <person>
+      <name>
+        <completename>Jim Greenwood</completename>
+      </name>
+    </person>
+  </contributor>
+  <contributor>
+    <role type="publisher"/>
+    <organization>
+      <name>Open Geospatial Consortium</name>
+    </organization>
+  </contributor>
+  <contributor>
+    <role type="author">
+      <description>committee</description>
+    </role>
+    <organization>
+      <name>Open Geospatial Consortium</name>
+      <subdivision type="technical-committee">
+        <name>technical</name>
+      </subdivision>
+      <abbreviation>OGC</abbreviation>
+    </organization>
+  </contributor>
+  <language>en</language>
+  <script>Latn</script>
+  <abstract language="en" script="Latn">This document being corrected specifies many of the aspects that are, or should be, common to all or multiple OWS interface Implementation Specifications. The Common Implementation Specification aspects specified by this document currently include:
+a) Operation request and response contents, most partial
+b) Parameters and data structures included in operation requests and responses c) XML and KVP encoding of operation requests and responses</abstract>
+  <ext schema-version="v1.1.2">
+    <doctype>standard</doctype>
+    <subdoctype>implementation</subdoctype>
+    <flavor>ogc</flavor>
+  </ext>
+</bibdata>
