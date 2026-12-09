@@ -1,0 +1,193 @@
+<bibdata type="standard" schema-version="v1.5.6">
+  <fetched>2026-12-09</fetched>
+  <title language="en" script="Latn" type="title-intro">Information and documentation</title>
+  <title language="en" script="Latn" type="title-main">Transliteration of Cyrillic characters into Latin characters</title>
+  <title language="en" script="Latn" type="title-part">Slavic and non-Slavic languages</title>
+  <title language="en" script="Latn" type="main">Information and documentation - Transliteration of Cyrillic characters into Latin characters - Slavic and non-Slavic languages</title>
+  <title language="fr" script="Latn" type="title-intro">Information et documentation</title>
+  <title language="fr" script="Latn" type="title-main">Translittération des caractères cyrilliques en caractères latins</title>
+  <title language="fr" script="Latn" type="title-part">Langues slaves et non slaves</title>
+  <title language="fr" script="Latn" type="main">Information et documentation - Translittération des caractères cyrilliques en caractères latins - Langues slaves et non slaves</title>
+  <uri type="src">https://www.iso.org/standard/3589.html</uri>
+  <uri type="obp">https://www.iso.org/obp/ui/en/#!iso:std:3589:en</uri>
+  <uri type="rss">https://www.iso.org/contents/data/standard/00/35/3589.detail.rss</uri>
+  <docidentifier type="ISO" primary="true">ISO 9</docidentifier>
+  <docidentifier type="iso-reference">ISO 9(E)</docidentifier>
+  <docidentifier type="URN">urn:iso:std:iso:9:stage-90.92</docidentifier>
+  <docnumber>9</docnumber>
+  <contributor>
+    <role type="publisher"/>
+    <organization>
+      <name>International Organization for Standardization</name>
+      <abbreviation>ISO</abbreviation>
+      <uri>www.iso.org</uri>
+    </organization>
+  </contributor>
+  <contributor>
+    <role type="author">
+      <description>committee</description>
+    </role>
+    <organization>
+      <name>International Organization for Standardization</name>
+      <subdivision type="technical-committee" subtype="TC">
+        <name>Information and documentation</name>
+        <identifier>ISO/TC 46</identifier>
+      </subdivision>
+      <abbreviation>ISO</abbreviation>
+    </organization>
+  </contributor>
+  <edition>2</edition>
+  <language>en</language>
+  <language>fr</language>
+  <script>Latn</script>
+  <status>
+    <stage>90</stage>
+    <substage>92</substage>
+  </status>
+  <copyright>
+    <from>1995</from>
+    <owner>
+      <organization>
+        <name>ISO</name>
+      </organization>
+    </owner>
+  </copyright>
+  <relation type="obsoletes">
+    <bibitem>
+      <formattedref>ISO 9:1986</formattedref>
+      <docidentifier type="ISO" primary="true">ISO 9:1986</docidentifier>
+      <date type="published">
+        <on>1986-09-04</on>
+      </date>
+    </bibitem>
+  </relation>
+  <relation type="obsoletedBy">
+    <bibitem>
+      <formattedref>ISO/WD 9</formattedref>
+      <docidentifier type="ISO" primary="true">ISO/WD 9</docidentifier>
+    </bibitem>
+  </relation>
+  <relation type="obsoletedBy">
+    <bibitem>
+      <formattedref>ISO/FDIS 9</formattedref>
+      <docidentifier type="ISO" primary="true">ISO/FDIS 9</docidentifier>
+    </bibitem>
+  </relation>
+  <relation type="updatedBy">
+    <bibitem>
+      <formattedref>ISO 9:1995/Amd 1:2024</formattedref>
+      <docidentifier type="ISO" primary="true">ISO 9:1995/Amd 1:2024</docidentifier>
+      <date type="published">
+        <on>2024-01-26</on>
+      </date>
+    </bibitem>
+  </relation>
+  <relation type="instanceOf">
+    <bibitem type="standard">
+      <title language="en" script="Latn" type="title-intro">Information and documentation</title>
+      <title language="en" script="Latn" type="title-main">Transliteration of Cyrillic characters into Latin characters</title>
+      <title language="en" script="Latn" type="title-part">Slavic and non-Slavic languages</title>
+      <title language="en" script="Latn" type="main">Information and documentation - Transliteration of Cyrillic characters into Latin characters - Slavic and non-Slavic languages</title>
+      <title language="fr" script="Latn" type="title-intro">Information et documentation</title>
+      <title language="fr" script="Latn" type="title-main">Translittération des caractères cyrilliques en caractères latins</title>
+      <title language="fr" script="Latn" type="title-part">Langues slaves et non slaves</title>
+      <title language="fr" script="Latn" type="main">Information et documentation - Translittération des caractères cyrilliques en caractères latins - Langues slaves et non slaves</title>
+      <uri type="src">https://www.iso.org/standard/3589.html</uri>
+      <uri type="obp">https://www.iso.org/obp/ui/en/#!iso:std:3589:en</uri>
+      <uri type="rss">https://www.iso.org/contents/data/standard/00/35/3589.detail.rss</uri>
+      <docidentifier type="ISO" primary="true">ISO 9:1995</docidentifier>
+      <docidentifier type="iso-undated">ISO 9</docidentifier>
+      <docidentifier type="iso-reference">ISO 9:1995(E)</docidentifier>
+      <docidentifier type="URN">urn:iso:std:iso:9:stage-90.92</docidentifier>
+      <docnumber>9</docnumber>
+      <date type="published">
+        <on>1995-02-23</on>
+      </date>
+      <contributor>
+        <role type="publisher"/>
+        <organization>
+          <name>International Organization for Standardization</name>
+          <abbreviation>ISO</abbreviation>
+          <uri>www.iso.org</uri>
+        </organization>
+      </contributor>
+      <contributor>
+        <role type="author">
+          <description>committee</description>
+        </role>
+        <organization>
+          <name>International Organization for Standardization</name>
+          <subdivision type="technical-committee" subtype="TC">
+            <name>Information and documentation</name>
+            <identifier>ISO/TC 46</identifier>
+          </subdivision>
+          <abbreviation>ISO</abbreviation>
+        </organization>
+      </contributor>
+      <edition>2</edition>
+      <language>en</language>
+      <language>fr</language>
+      <script>Latn</script>
+      <abstract language="en" script="Latn">Cancels and replaces the first edition (1986). Establishes a system for the transliteration into Latin characters of Cyrillic characters constituting the alphabets of Slavic and non-Slavic languages. Table 3 includes in a single sequence, listed in the Cyrillic alphabetic order, the 118 single or diacritic-carrying characters that appear in one or another of the considered alphabets.</abstract>
+      <status>
+        <stage>90</stage>
+        <substage>92</substage>
+      </status>
+      <copyright>
+        <from>1995</from>
+        <owner>
+          <organization>
+            <name>ISO</name>
+          </organization>
+        </owner>
+      </copyright>
+      <relation type="obsoletes">
+        <bibitem>
+          <formattedref>ISO 9:1986</formattedref>
+          <docidentifier type="ISO" primary="true">ISO 9:1986</docidentifier>
+          <date type="published">
+            <on>1986-09-04</on>
+          </date>
+        </bibitem>
+      </relation>
+      <relation type="obsoletedBy">
+        <bibitem>
+          <formattedref>ISO/WD 9</formattedref>
+          <docidentifier type="ISO" primary="true">ISO/WD 9</docidentifier>
+        </bibitem>
+      </relation>
+      <relation type="obsoletedBy">
+        <bibitem>
+          <formattedref>ISO/FDIS 9</formattedref>
+          <docidentifier type="ISO" primary="true">ISO/FDIS 9</docidentifier>
+        </bibitem>
+      </relation>
+      <relation type="updatedBy">
+        <bibitem>
+          <formattedref>ISO 9:1995/Amd 1:2024</formattedref>
+          <docidentifier type="ISO" primary="true">ISO 9:1995/Amd 1:2024</docidentifier>
+          <date type="published">
+            <on>2024-01-26</on>
+          </date>
+        </bibitem>
+      </relation>
+      <place>
+        <city>Geneva</city>
+      </place>
+    </bibitem>
+  </relation>
+  <place>
+    <city>Geneva</city>
+  </place>
+  <ext schema-version="v1.1.2">
+    <doctype>international-standard</doctype>
+    <flavor>iso</flavor>
+    <ics>
+      <code>01.140.10</code>
+      <text>Writing and transliteration</text>
+    </ics>
+    <structuredidentifier type="ISO">
+      <project-number>3589</project-number>
+    </structuredidentifier>
+  </ext>
+</bibdata>

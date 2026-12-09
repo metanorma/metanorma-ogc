@@ -1,0 +1,131 @@
+<bibdata type="standard" schema-version="v1.5.6">
+  <fetched>2026-12-09</fetched>
+  <title language="en" script="Latn" type="title-main">Data quality</title>
+  <title language="en" script="Latn" type="title-part">Part 8: Information and data quality: Concepts and measuring</title>
+  <title language="en" script="Latn" type="main">Data quality - Part 8: Information and data quality: Concepts and measuring</title>
+  <title language="fr" script="Latn" type="title-main">Qualité des données</title>
+  <title language="fr" script="Latn" type="title-part">Partie 8: Informations et qualité des données: Concepts et mesurage</title>
+  <title language="fr" script="Latn" type="main">Qualité des données - Partie 8: Informations et qualité des données: Concepts et mesurage</title>
+  <uri type="src">https://www.iso.org/standard/60805.html</uri>
+  <uri type="obp">https://www.iso.org/obp/ui/en/#!iso:std:60805:en</uri>
+  <uri type="rss">https://www.iso.org/contents/data/standard/06/08/60805.detail.rss</uri>
+  <docidentifier type="ISO" primary="true">ISO 8000-8</docidentifier>
+  <docidentifier type="iso-reference">ISO 8000-8(E)</docidentifier>
+  <docidentifier type="URN">urn:iso:std:iso:8000:-8:stage-90.93</docidentifier>
+  <docnumber>8000</docnumber>
+  <contributor>
+    <role type="publisher"/>
+    <organization>
+      <name>International Organization for Standardization</name>
+      <abbreviation>ISO</abbreviation>
+      <uri>www.iso.org</uri>
+    </organization>
+  </contributor>
+  <contributor>
+    <role type="author">
+      <description>committee</description>
+    </role>
+    <organization>
+      <name>International Organization for Standardization</name>
+      <subdivision type="technical-committee" subtype="TC">
+        <name>Industrial data</name>
+        <identifier>ISO/TC 184/SC 4</identifier>
+      </subdivision>
+      <abbreviation>ISO</abbreviation>
+    </organization>
+  </contributor>
+  <edition>1</edition>
+  <language>en</language>
+  <script>Latn</script>
+  <status>
+    <stage>90</stage>
+    <substage>93</substage>
+  </status>
+  <copyright>
+    <from>2015</from>
+    <owner>
+      <organization>
+        <name>ISO</name>
+      </organization>
+    </owner>
+  </copyright>
+  <relation type="instanceOf">
+    <bibitem type="standard">
+      <title language="en" script="Latn" type="title-main">Data quality</title>
+      <title language="en" script="Latn" type="title-part">Part 8: Information and data quality: Concepts and measuring</title>
+      <title language="en" script="Latn" type="main">Data quality - Part 8: Information and data quality: Concepts and measuring</title>
+      <title language="fr" script="Latn" type="title-main">Qualité des données</title>
+      <title language="fr" script="Latn" type="title-part">Partie 8: Informations et qualité des données: Concepts et mesurage</title>
+      <title language="fr" script="Latn" type="main">Qualité des données - Partie 8: Informations et qualité des données: Concepts et mesurage</title>
+      <uri type="src">https://www.iso.org/standard/60805.html</uri>
+      <uri type="obp">https://www.iso.org/obp/ui/en/#!iso:std:60805:en</uri>
+      <uri type="rss">https://www.iso.org/contents/data/standard/06/08/60805.detail.rss</uri>
+      <docidentifier type="ISO" primary="true">ISO 8000-8:2015</docidentifier>
+      <docidentifier type="iso-undated">ISO 8000-8</docidentifier>
+      <docidentifier type="iso-reference">ISO 8000-8:2015(E)</docidentifier>
+      <docidentifier type="URN">urn:iso:std:iso:8000:-8:stage-90.93</docidentifier>
+      <docnumber>8000</docnumber>
+      <date type="published">
+        <on>2015-11-10</on>
+      </date>
+      <contributor>
+        <role type="publisher"/>
+        <organization>
+          <name>International Organization for Standardization</name>
+          <abbreviation>ISO</abbreviation>
+          <uri>www.iso.org</uri>
+        </organization>
+      </contributor>
+      <contributor>
+        <role type="author">
+          <description>committee</description>
+        </role>
+        <organization>
+          <name>International Organization for Standardization</name>
+          <subdivision type="technical-committee" subtype="TC">
+            <name>Industrial data</name>
+            <identifier>ISO/TC 184/SC 4</identifier>
+          </subdivision>
+          <abbreviation>ISO</abbreviation>
+        </organization>
+      </contributor>
+      <edition>1</edition>
+      <language>en</language>
+      <script>Latn</script>
+      <abstract language="en" script="Latn">ISO 8000-8:2015 describes fundamental concepts of information and data quality, and how these concepts apply to quality management processes and quality management systems. It also specifies prerequisites for measuring information and data quality when executed within quality management processes and quality management systems.</abstract>
+      <status>
+        <stage>90</stage>
+        <substage>93</substage>
+      </status>
+      <copyright>
+        <from>2015</from>
+        <owner>
+          <organization>
+            <name>ISO</name>
+          </organization>
+        </owner>
+      </copyright>
+      <place>
+        <city>Geneva</city>
+      </place>
+    </bibitem>
+  </relation>
+  <place>
+    <city>Geneva</city>
+  </place>
+  <ext schema-version="v1.1.2">
+    <doctype>international-standard</doctype>
+    <flavor>iso</flavor>
+    <ics>
+      <code>25.040.40</code>
+      <text>Industrial process measurement and control</text>
+    </ics>
+    <ics>
+      <code>01.040.25</code>
+      <text>Manufacturing engineering (Vocabularies)</text>
+    </ics>
+    <structuredidentifier type="ISO">
+      <project-number>60805</project-number>
+    </structuredidentifier>
+  </ext>
+</bibdata>
