@@ -13,12 +13,13 @@ gem "rake", "~> 13.0"
 gem "rspec", "~> 3.6"
 gem "rubocop", "~> 1"
 gem "rubocop-performance"
-gem "sassc-embedded", "~> 1"
-gem "simplecov", "~> 0.15"
-gem "timecop", "~> 0.9"
-gem "webmock"
 
 group :development, :test do
   gem "rubocop-rake"
   gem "rubocop-rspec"
 end
+
+gem "sassc-embedded", "~> 1"
+gem "simplecov", "~> 0.15"
+gem "timecop", "~> 0.9"
+gem "webmock"
