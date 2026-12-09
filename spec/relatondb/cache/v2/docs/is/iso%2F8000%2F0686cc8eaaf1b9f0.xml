@@ -1,0 +1,145 @@
+<bibdata type="standard" schema-version="v1.5.6">
+  <fetched>2026-12-09</fetched>
+  <title language="en" script="Latn" type="title-main">Data quality</title>
+  <title language="en" script="Latn" type="title-part">Part 110: Master data: Exchange of characteristic data: Syntax, semantic encoding, and conformance to data specification</title>
+  <title language="en" script="Latn" type="main">Data quality - Part 110: Master data: Exchange of characteristic data: Syntax, semantic encoding, and conformance to data specification</title>
+  <title language="fr" script="Latn" type="title-main">Qualité des données</title>
+  <title language="fr" script="Latn" type="title-part">Partie 110: Données permanentes: Échange des données caractéristiques: Syntaxe, sémantique, encodage et conformité aux spécifications de données</title>
+  <title language="fr" script="Latn" type="main">Qualité des données - Partie 110: Données permanentes: Échange des données caractéristiques: Syntaxe, sémantique, encodage et conformité aux spécifications de données</title>
+  <uri type="src">https://www.iso.org/standard/78501.html</uri>
+  <uri type="obp">https://www.iso.org/obp/ui/en/#!iso:std:78501:en</uri>
+  <uri type="rss">https://www.iso.org/contents/data/standard/07/85/78501.detail.rss</uri>
+  <docidentifier type="ISO" primary="true">ISO 8000-110</docidentifier>
+  <docidentifier type="iso-reference">ISO 8000-110(E)</docidentifier>
+  <docidentifier type="URN">urn:iso:std:iso:8000:-110</docidentifier>
+  <docnumber>8000</docnumber>
+  <contributor>
+    <role type="publisher"/>
+    <organization>
+      <name>International Organization for Standardization</name>
+      <abbreviation>ISO</abbreviation>
+      <uri>www.iso.org</uri>
+    </organization>
+  </contributor>
+  <contributor>
+    <role type="author">
+      <description>committee</description>
+    </role>
+    <organization>
+      <name>International Organization for Standardization</name>
+      <subdivision type="technical-committee" subtype="TC">
+        <name>Industrial data</name>
+        <identifier>ISO/TC 184/SC 4</identifier>
+      </subdivision>
+      <abbreviation>ISO</abbreviation>
+    </organization>
+  </contributor>
+  <edition>2</edition>
+  <language>en</language>
+  <script>Latn</script>
+  <status>
+    <stage>60</stage>
+    <substage>60</substage>
+  </status>
+  <copyright>
+    <from>2021</from>
+    <owner>
+      <organization>
+        <name>ISO</name>
+      </organization>
+    </owner>
+  </copyright>
+  <relation type="obsoletes">
+    <bibitem>
+      <formattedref>ISO 8000-110:2009</formattedref>
+      <docidentifier type="ISO" primary="true">ISO 8000-110:2009</docidentifier>
+      <date type="published">
+        <on>2009-11-05</on>
+      </date>
+    </bibitem>
+  </relation>
+  <relation type="instanceOf">
+    <bibitem type="standard">
+      <title language="en" script="Latn" type="title-main">Data quality</title>
+      <title language="en" script="Latn" type="title-part">Part 110: Master data: Exchange of characteristic data: Syntax, semantic encoding, and conformance to data specification</title>
+      <title language="en" script="Latn" type="main">Data quality - Part 110: Master data: Exchange of characteristic data: Syntax, semantic encoding, and conformance to data specification</title>
+      <title language="fr" script="Latn" type="title-main">Qualité des données</title>
+      <title language="fr" script="Latn" type="title-part">Partie 110: Données permanentes: Échange des données caractéristiques: Syntaxe, sémantique, encodage et conformité aux spécifications de données</title>
+      <title language="fr" script="Latn" type="main">Qualité des données - Partie 110: Données permanentes: Échange des données caractéristiques: Syntaxe, sémantique, encodage et conformité aux spécifications de données</title>
+      <uri type="src">https://www.iso.org/standard/78501.html</uri>
+      <uri type="obp">https://www.iso.org/obp/ui/en/#!iso:std:78501:en</uri>
+      <uri type="rss">https://www.iso.org/contents/data/standard/07/85/78501.detail.rss</uri>
+      <docidentifier type="ISO" primary="true">ISO 8000-110:2021</docidentifier>
+      <docidentifier type="iso-undated">ISO 8000-110</docidentifier>
+      <docidentifier type="iso-reference">ISO 8000-110:2021(E)</docidentifier>
+      <docidentifier type="URN">urn:iso:std:iso:8000:-110</docidentifier>
+      <docnumber>8000</docnumber>
+      <date type="published">
+        <on>2021-11-15</on>
+      </date>
+      <contributor>
+        <role type="publisher"/>
+        <organization>
+          <name>International Organization for Standardization</name>
+          <abbreviation>ISO</abbreviation>
+          <uri>www.iso.org</uri>
+        </organization>
+      </contributor>
+      <contributor>
+        <role type="author">
+          <description>committee</description>
+        </role>
+        <organization>
+          <name>International Organization for Standardization</name>
+          <subdivision type="technical-committee" subtype="TC">
+            <name>Industrial data</name>
+            <identifier>ISO/TC 184/SC 4</identifier>
+          </subdivision>
+          <abbreviation>ISO</abbreviation>
+        </organization>
+      </contributor>
+      <edition>2</edition>
+      <language>en</language>
+      <script>Latn</script>
+      <abstract language="en" script="Latn">This document specifies requirements for the exchange of messages that contain master data consisting of characteristic data. These requirements can be checked by computer. The messages are suitable for exchange between organizations and between systems. EXAMPLE 1     A supplier sends a message to a customer. The message contains characteristic data describing an item that the customer is considering buying. The following are within the scope of this document: —    conformance of master data messages to a formal syntax; —    semantic encoding of master data messages; —    conformance of master data messages to data specifications; —    requirements on access to the data dictionaries that enable decoding of master data messages. The following are outside the scope of this document: —    master data that are not characteristic data; —    data that are not in messages; —    messages that do not exchange master data between organizations or systems; EXAMPLE 2     A merchant sends a message to a credit card company. The message represents a credit charge transaction and does not exchange master data between the organizations. —    recording the provenance of master data; EXAMPLE 3     ISO 8000‑120 addresses the capture and exchange of data provenance information. —    accuracy of master data; EXAMPLE 4     ISO 8000‑130 addresses the representation and exchange of information about the accuracy of master data that consists of characteristic data. —    exchange of data that are not master data; EXAMPLE 5     ISO 8000‑140 addresses the representation and exchange of information about the completeness of master data that consists of characteristic data. —    management of master data internally within an organization; EXAMPLE 6     Data within an organization's enterprise resource planning or product data management system is out of scope. EXAMPLE 7     Making backup copies of data files containing master data is out of scope. —    quality of data dictionaries; —    a specific formal syntax for the exchange of master data. EXAMPLE 8     The ISO 9735 series, the ISO 13584 series, the ISO 15926 series and the ISO 22745 series specify formats that enable exchange of master data. The requirements in this document are considered necessary but not sufficient to achieve data quality with respect to exchange of master data. Issues such as the accuracy and provenance of master data also need to be addressed as part of an overall data quality strategy.</abstract>
+      <status>
+        <stage>60</stage>
+        <substage>60</substage>
+      </status>
+      <copyright>
+        <from>2021</from>
+        <owner>
+          <organization>
+            <name>ISO</name>
+          </organization>
+        </owner>
+      </copyright>
+      <relation type="obsoletes">
+        <bibitem>
+          <formattedref>ISO 8000-110:2009</formattedref>
+          <docidentifier type="ISO" primary="true">ISO 8000-110:2009</docidentifier>
+          <date type="published">
+            <on>2009-11-05</on>
+          </date>
+        </bibitem>
+      </relation>
+      <place>
+        <city>Geneva</city>
+      </place>
+    </bibitem>
+  </relation>
+  <place>
+    <city>Geneva</city>
+  </place>
+  <ext schema-version="v1.1.2">
+    <doctype>international-standard</doctype>
+    <flavor>iso</flavor>
+    <ics>
+      <code>25.040.40</code>
+      <text>Industrial process measurement and control</text>
+    </ics>
+    <structuredidentifier type="ISO">
+      <project-number>78501</project-number>
+    </structuredidentifier>
+  </ext>
+</bibdata>
