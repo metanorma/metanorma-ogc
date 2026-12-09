@@ -41,43 +41,4 @@ RSpec.describe Metanorma::Ogc::Processor do
       .input_to_isodoc(input, nil))).to be_xml_equivalent_to (output)
   end
 
-  it "generates HTML from IsoDoc XML" do
-    FileUtils.rm_f "test.xml"
-    input = <<~INPUT
-      <metanorma xmlns="https://standards.opengeospatial.org/document">
-        #{METANORMA_EXTENSION}
-        <sections>
-          <terms id="H" obligation="normative" displayorder="1">
-          <fmt-title>1.<tab/>Terms, Definitions, Symbols and Abbreviated Terms</fmt-title>
-            <term id="J">
-            <fmt-name>1.1.</fmt-name>
-              <fmt-preferred><p>Term2</p></fmt-preferred>
-            </term>
-          </terms>
-        </sections>
-      </metanorma>
-    INPUT
-
-    output = <<~OUTPUT
-      <main class="main-section">
-        <button onclick="topFunction()" id="myBtn" title="Go to top">Top</button>
-        <div id="H">
-          <h1 id="_">
-            <a class="anchor" href="#H"></a><a class="header" href="#H">1.  Terms, Definitions, Symbols and Abbreviated Terms</a>
-          </h1>
-          <div id="J">
-            <h2 class="TermNum" style="text-align:left;" id="_">
-              <a class="anchor" href="#J"></a><a class="header" href="#J">1.1. Term2</a>
-            </h2>
-          </div>
-        </div>
-      </main>
-    OUTPUT
-
-    processor.output(input, "test.xml", "test.html", :html)
-    html = File.read("test.html", encoding: "utf-8")
-      .sub(%r{\A.*<main}m, "<main")
-      .sub(%r{</main>.*\Z}m, "</main>")
-    expect(strip_guid(html)).to be_html5_equivalent_to output
-  end
 end

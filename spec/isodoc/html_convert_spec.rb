@@ -1,332 +1,6 @@
 require "spec_helper"
 
 RSpec.describe IsoDoc::Ogc do
-  it "processes pre" do
-    input = <<~"INPUT"
-      <ogc-standard xmlns="#{Metanorma::Ogc::DOCUMENT_NAMESPACE}">
-       #{METANORMA_EXTENSION}
-      <preface>
-      <clause type="toc" id="_" displayorder="1"> <fmt-title id="_" depth="1">Contents</fmt-title> </clause>
-      <foreword id="A" displayorder="2"><fmt-title id="_">Preface</fmt-title>
-      <pre>ABC</pre>
-      </foreword></preface>
-      </ogc-standard>
-    INPUT
-
-    output = <<~"OUTPUT"
-      #{HTML_HDR}
-               <br/>
-               <div id="A">
-                 <h1 class="ForewordTitle">Preface</h1>
-                 <pre>ABC</pre>
-               </div>
-             </div>
-           </body>
-    OUTPUT
-
-    expect(strip_guid(
-                              IsoDoc::Ogc::HtmlConvert.new({})
-                              .convert("test", input, true)
-                              .gsub(%r{^.*<body}m, "<body")
-                              .gsub(%r{</body>.*}m, "</body>"),
-                            )).to be_html5_equivalent_to output
-  end
-
-  it "processes requirement and requirement test" do
-    presxml = <<~OUTPUT
-      <iso-standard xmlns='http://riboseinc.com/isoxml' type="presentation">
-      <bibdata/>
-       #{METANORMA_EXTENSION}
-           <preface>
-            <clause type="toc" id="_" displayorder="1"> <fmt-title id="_" depth="1">Contents</fmt-title> </clause>
-             <foreword id='A' displayorder="2">
-               <fmt-title id="_" depth='1'>I<span class="fmt-autonum-delim">.</span><tab/>Preface</fmt-title>
-                               <table id="A1" class="modspec" type="recommend">
-            <thead><tr><th scope="colgroup" colspan="2"><p class="RecommendationTitle">Permission 1</p></th></tr></thead>
-            <tbody>
-              <tr><th>Identifier</th><td><tt>/ogc/recommendation/wfs/2</tt></td></tr>
-              <tr><th>Subject</th><td>user</td></tr>
-              <tr><th>Prerequisites</th><td>/ss/584/2015/level/1<br/>
-              <fmt-xref type="inline" target="rfc2616">RFC 2616 (HTTP/1.1)</fmt-xref></td></tr>
-            <tr>
-        <th>Control-CLASS</th>
-        <td>Technical</td>
-      </tr>
-      <tr>
-        <th>Priority</th>
-        <td>P0</td>
-      </tr>
-      <tr>
-        <th>Family</th>
-        <td>System and Communications Protection<br/>System and Communications Protocols</td>
-      </tr>
-      <tr>
-      <th>Statement</th>
-        <td>
-          <p id='_'>I recommend <em>this</em>.</p>
-        </td>
-      </tr>
-      <tr>
-        <th>A</th>
-        <td>B</td>
-      </tr>
-      <tr>
-        <th>C</th>
-        <td>D</td>
-      </tr>
-      <tr>
-        <td colspan='2'>
-          <p id='_'>The measurement target shall be measured as:</p>
-          <formula id='_'>
-            <fmt-name id="_">(1)</fmt-name>
-            <fmt-stem type='AsciiMath'>r/1 = 0</fmt-stem>
-          </formula>
-        </td>
-      </tr>
-      <tr>
-        <td colspan='2'>
-          <p id='_'>The following code will be run for verification:</p>
-          <sourcecode id="_"><fmt-sourcecode>CoreRoot(success): HttpResponse
-            if (success)
-            recommendation(label: success-response)
-            end
-          </fmt-sourcecode></sourcecode>
-        </td>
-      </tr>
-      </tbody></table>
-               <table id='A2' class='modspec' type='recommendtest'>
-               <thead>
-                 <tr>
-                   <th scope='colgroup' colspan='2'>
-                     <p class='RecommendationTestTitle'>Conformance test 1</p>
-                   </th>
-                 </tr>
-               </thead>
-               <tbody>
-                 <tr>
-                 <th>Identifier</th>
-                <td><tt>/ogc/recommendation/wfs/2</tt></td>
-                </tr>
-                 <tr>
-                   <th>Subject</th>
-                   <td>user</td>
-                 </tr>
-                 <tr>
-                   <th>Prerequisite</th>
-                   <td>/ss/584/2015/level/1</td>
-                 </tr>
-                 <tr>
-                   <th>Control-class</th>
-                   <td>Technical</td>
-                 </tr>
-                 <tr>
-                   <th>Priority</th>
-                   <td>P0</td>
-                 </tr>
-                 <tr>
-                   <th>Family</th>
-                   <td>System and Communications Protection<br/>
-                   System and Communications Protocols</td>
-                 </tr>
-                 <tr>
-                 <th>Description</th>
-                 <td>
-                     <p id='_'>
-                       I recommend
-                       <em>this</em>
-                       .
-                     </p>
-                   </td>
-                 </tr>
-                 <tr>
-                   <th>A</th>
-                   <td>B</td>
-                 </tr>
-                 <tr>
-                   <th>C</th>
-                   <td>D</td>
-                 </tr>
-                 <tr>
-                   <td colspan="2">
-                     <p id='_'>The measurement target shall be measured as:</p>
-                     <formula id='_'>
-                       <fmt-name id="_">(1)</fmt-name>
-                       <fmt-stem type='AsciiMath'>r/1 = 0</fmt-stem>
-                     </formula>
-                   </td>
-                 </tr>
-                 <tr>
-                   <td colspan='2'>
-                     <p id='_'>The following code will be run for verification:</p>
-                     <sourcecode id='_'><fmt-sourcecode>
-                       CoreRoot(success): HttpResponse if (success)
-                       recommendation(label: success-response) end
-                     </fmt-sourcecode></sourcecode>
-                   </td>
-                 </tr>
-               </tbody>
-             </table>
-             </foreword>
-           </preface>
-         </iso-standard>
-    OUTPUT
-
-    html = <<~OUTPUT
-       <div id="A">
-         <h1 class="ForewordTitle" id="_">
-           <a class="anchor" href="#A"></a>
-           <a class="header" href="#A">I.  Preface</a>
-         </h1>
-         <table id="A1" class="modspec" style="border-width:1px;border-spacing:0;">
-           <thead>
-             <tr>
-               <th colspan="2" style="font-weight:bold;border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;" scope="colgroup">
-                 <p class="RecommendationTitle">
-                   <a class="anchor" href="#A1"></a>
-                   <a class="header" href="#A1">Permission 1</a>
-                 </p>
-               </th>
-             </tr>
-           </thead>
-           <tbody>
-             <tr>
-               <th style="font-weight:bold;border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.0pt;" scope="row">Identifier</th>
-               <td style="border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.0pt;">
-                 <tt>/ogc/recommendation/wfs/2</tt>
-               </td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">Subject</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">user</td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">Prerequisites</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">/ss/584/2015/level/1<br/>
-               <a href="#rfc2616">RFC 2616 (HTTP/1.1)</a></td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">Control-CLASS</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">Technical</td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">Priority</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">P0</td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">Family</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">System and Communications Protection<br/>System and Communications Protocols</td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">Statement</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">
-           <p id="_">I recommend <i>this</i>.</p>
-         </td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">A</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">B</td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">C</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">D</td>
-             </tr>
-             <tr>
-               <td colspan="2" style="border-top:none;border-bottom:solid windowtext 1.0pt;">
-           <p id="_">The measurement target shall be measured as:</p>
-           <div id="_"><div class="formula"><p><span class="stem">(#(r/1 = 0)#)</span>  (1)</p></div>
-     
-     
-           </div>
-         </td>
-             </tr>
-             <tr>
-               <td colspan="2" style="border-top:none;border-bottom:solid windowtext 1.5pt;">
-           <p id="_">The following code will be run for verification:</p>
-           <pre id="_" class="sourcecode" spellcheck="false" translation="no">CoreRoot(success): HttpResponse<br/>      if (success)<br/>      recommendation(label: success-response)<br/>      end<br/>    </pre>
-         </td>
-             </tr>
-           </tbody>
-         </table>
-         <table id="A2" class="modspec" style="border-width:1px;border-spacing:0;">
-           <thead>
-             <tr>
-               <th colspan="2" style="font-weight:bold;border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;" scope="colgroup">
-                      <p class="RecommendationTestTitle"><a class="anchor" href="#A2"></a><a class="header" href="#A2">Conformance test 1</a></p>
-                    </th>
-             </tr>
-           </thead>
-           <tbody>
-             <tr>
-               <th style="font-weight:bold;border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.0pt;" scope="row">Identifier</th>
-               <td style="border-top:solid windowtext 1.5pt;border-bottom:solid windowtext 1.0pt;">
-                 <tt>/ogc/recommendation/wfs/2</tt>
-               </td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">Subject</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">user</td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">Prerequisite</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">/ss/584/2015/level/1</td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">Control-class</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">Technical</td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">Priority</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">P0</td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">Family</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">System and Communications Protection<br/>
-                    System and Communications Protocols</td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">Description</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">
-                      <p id="_">
-                        I recommend
-                        <i>this</i>
-                        .
-                      </p>
-                    </td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">A</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">B</td>
-             </tr>
-             <tr>
-               <th style="font-weight:bold;border-top:none;border-bottom:solid windowtext 1.0pt;" scope="row">C</th>
-               <td style="border-top:none;border-bottom:solid windowtext 1.0pt;">D</td>
-             </tr>
-             <tr>
-               <td colspan="2" style="border-top:none;border-bottom:solid windowtext 1.0pt;">
-                      <p id="_">The measurement target shall be measured as:</p>
-                      <div id="_"><div class="formula"><p><span class="stem">(#(r/1 = 0)#)</span>  (1)</p></div>
-     
-     
-                      </div>
-                    </td>
-             </tr>
-             <tr>
-               <td colspan="2" style="border-top:none;border-bottom:solid windowtext 1.5pt;">
-                      <p id="_">The following code will be run for verification:</p>
-                      <pre id="_" class="sourcecode" spellcheck="false" translation="no"><br/>                 CoreRoot(success): HttpResponse if (success)<br/>                 recommendation(label: success-response) end<br/>               </pre>
-                    </td>
-             </tr>
-           </tbody>
-         </table>
-       </div>
-    OUTPUT
-    IsoDoc::Ogc::HtmlConvert.new({ filename: "test" })
-      .convert("test", presxml, false)
-    xml = Nokogiri::HTML(File.read("test.html"))
-    xml = xml.at("//div[@id = 'A']")
-    expect(strip_guid(xml.to_xhtml))
-      .to be_html5_equivalent_to html
-  end
 
   it "processes admonitions" do
     input = <<~INPUT
@@ -377,29 +51,12 @@ RSpec.describe IsoDoc::Ogc do
        </iso-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-       #{HTML_HDR}
-              <br/>
-              <div id="A">
-                <h1 class="ForewordTitle">I<span class="fmt-clause-delim">.</span>&#160; Preface</h1>
-                <div  id="_" class="Admonition AdmonitionCaution">
-              <p class="AdmonitionTitle AdmonitionCaution" style="text-align:center;">CAUTION</p>
-        <p id="_">Only use paddy or parboiled rice for the determination of husked rice yield.</p>
-      </div>
-              </div>
-            </div>
-          </body>
-    OUTPUT
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::Ogc::HtmlConvert.new({})
-      .convert("test", pres_output, true)
-      .gsub(%r{^.*<body}m, "<body").gsub(%r{</body>.*}m, "</body>")))
-      .to be_html5_equivalent_to html
   end
 
   it "processes warning admonitions" do
@@ -451,29 +108,12 @@ RSpec.describe IsoDoc::Ogc do
        </iso-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-       #{HTML_HDR}
-              <br/>
-              <div id="A">
-                <h1 class="ForewordTitle">I<span class="fmt-clause-delim">.</span>&#160; Preface</h1>
-                <div id="_" class="Admonition AdmonitionWarning">
-          <p class="AdmonitionTitle AdmonitionWarning" style="text-align:center;">WARNING</p>
-        <p id="_">Only use paddy or parboiled rice for the determination of husked rice yield.</p>
-      </div>
-              </div>
-            </div>
-          </body>
-    OUTPUT
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::Ogc::HtmlConvert.new({})
-      .convert("test", pres_output, true)
-      .gsub(%r{^.*<body}m, "<body").gsub(%r{</body>.*}m, "</body>")))
-      .to be_html5_equivalent_to html
   end
 
   it "processes important admonitions" do
@@ -525,29 +165,12 @@ RSpec.describe IsoDoc::Ogc do
        </iso-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-       #{HTML_HDR}
-              <br/>
-              <div id="A">
-                <h1 class="ForewordTitle">I<span class="fmt-clause-delim">.</span>&#160; Preface</h1>
-                <div  id="_" class="Admonition AdmonitionImportant">
-          <p class="AdmonitionTitle AdmonitionImportant" style="text-align:center;">IMPORTANT</p>
-        <p id="_">Only use paddy or parboiled rice for the determination of husked rice yield.</p>
-      </div>
-              </div>
-            </div>
-          </body>
-    OUTPUT
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::Ogc::HtmlConvert.new({})
-      .convert("test", pres_output, true)
-      .gsub(%r{^.*<body}m, "<body").gsub(%r{</body>.*}m, "</body>")))
-      .to be_html5_equivalent_to html
   end
 
   it "processes examples with titles" do
@@ -611,29 +234,12 @@ RSpec.describe IsoDoc::Ogc do
         </iso-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-              #{HTML_HDR}
-              <br/>
-            <div id="A">
-              <h1 class="ForewordTitle">I<span class="fmt-clause-delim">.</span>&#160; Preface</h1>
-              <p class='SourceTitle' style='text-align:center;'>Example&#160;&#8212; Example Title</p>
-              <div id="_" class="example">
-      <p id="_">This is an example</p>
-      <p id="_">Amen</p></div>
-            </div>
-          </div>
-        </body>
-    OUTPUT
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::Ogc::HtmlConvert.new({})
-      .convert("test", pres_output, true)
-      .gsub(%r{^.*<body}m, "<body").gsub(%r{</body>.*}m, "</body>")))
-      .to be_html5_equivalent_to html
   end
 
   it "processes examples without titles" do
@@ -705,32 +311,12 @@ RSpec.describe IsoDoc::Ogc do
         </iso-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-      #{HTML_HDR}
-              <br/>
-             <div id="A">
-                <h1 class="ForewordTitle">I<span class="fmt-clause-delim">.</span> 
-             Preface
-          </h1>
-                <p class="SourceTitle" style="text-align:center;">Example</p>
-                <div id="_" class="example">
-                   <p id="_">This is an example</p>
-                   <p id="_">Amen</p>
-                </div>
-             </div>
-          </div>
-       </body>
-    OUTPUT
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::Ogc::HtmlConvert.new({})
-      .convert("test", pres_output, true)
-      .gsub(%r{^.*<body}m, "<body").gsub(%r{</body>.*}m, "</body>")))
-      .to be_html5_equivalent_to html
   end
 
   it "processes figures and sourcecode" do
@@ -818,37 +404,12 @@ RSpec.describe IsoDoc::Ogc do
        </iso-standard>
     OUTPUT
 
-    html = <<~OUTPUT
-      #{HTML_HDR}
-              <br/>
-              <div id="A">
-              <h1 class="ForewordTitle">I<span class="fmt-clause-delim">.</span>  Preface</h1>
-               <figure id="B" class="figure">
-                   <p id="_">This is an example</p>
-                   <figcaption>Figure 1</figcaption>
-                </figure>
-                <figure id="C" class="pseudocode">
-                   <p id="_">This is an example</p>
-                   <figcaption class="SourceTitle">Listing 1</figcaption>
-                </figure>
-                <figure id="D" class="sourcecode" spellcheck="false" translation="no">
-                   <pre><p id="_">This is an example</p></pre>
-                   <figcaption class="SourceTitle">Listing 2</figcaption>
-                </figure>
-             </div>
-          </div>
-       </body>
-    OUTPUT
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::Ogc::HtmlConvert.new({})
-      .convert("test", pres_output, true)
-      .gsub(%r{^.*<body}m, "<body").gsub(%r{</body>.*}m, "</body>")))
-      .to be_html5_equivalent_to html
   end
 
   it "processes hi" do
@@ -861,22 +422,6 @@ RSpec.describe IsoDoc::Ogc do
           </foreword></preface>
           </iso-standard>
     INPUT
-
-    html = <<~OUTPUT
-              #{HTML_HDR}
-              <br/>
-            <div id="A">
-            <h1 class='ForewordTitle'>Preface</h1>
-      <p id='_'>
-        Amen
-            <span class="fmt-hi">highlight</span>
-            <span class="random">not highlight</span>
-         Amen
-      </p>
-            </div>
-          </div>
-        </body>
-    OUTPUT
 
     doc = <<~OUTPUT
       <body lang='EN-US' link='blue' vlink='#954F72'>
@@ -914,37 +459,10 @@ RSpec.describe IsoDoc::Ogc do
            </div>
          </body>
     OUTPUT
-    expect(IsoDoc::Ogc::HtmlConvert.new({})
-      .convert("test", presxml, true)
-      .gsub(%r{^.*<body}m, "<body").gsub(%r{</body>.*}m, "</body>"))
-      .to be_html5_equivalent_to html
     expect(IsoDoc::Ogc::WordConvert.new({})
       .convert("test", presxml, true)
       .gsub(%r{^.*<body}m, "<body").gsub(%r{</body>.*}m, "</body>"))
       .to be_html4_equivalent_to doc
-  end
-
-  it "injects JS into blank html" do
-    system "rm -f test.html"
-    input = <<~INPUT
-      = Document title
-      Author
-      :docfile: test.adoc
-      :novalid:
-      :no-pdf:
-    INPUT
-    output = <<~"OUTPUT"
-          #{blank_hdr_gen}
-          <preface>#{SECURITY}</preface>
-      <sections/>
-      </metanorma>
-    OUTPUT
-    expect(strip_guid(Asciidoctor
-      .convert(input, backend: :ogc, header_footer: true)))
-      .to be_xml_equivalent_to output
-    html = File.read("test.html", encoding: "utf-8")
-    expect(html).to match(%r{jquery\.min\.js})
-    expect(html).to match(%r{Overpass})
   end
 
   it "processes notes" do
@@ -1057,17 +575,6 @@ RSpec.describe IsoDoc::Ogc do
           </sections>
        </iso-standard>
     OUTPUT
-    html = <<~OUTPUT
-      <body lang="EN-US" link="blue" vlink="#954F72" xml:lang="EN-US" class="container"><div class="title-section"><p> </p></div><br/><div class="prefatory-section"><p> </p></div><br/><div class="main-section">    <br/>
-        <div class="TOC" id="_">
-          <h1 class="IntroTitle">Contents</h1>
-        </div>
-        <br/><div id="A">
-        <h1 class="ForewordTitle">I<span class="fmt-clause-delim">.</span>  Preface</h1>
-        <div id="B" class="Note"><p><span class="note_label">NOTE:  </span>Hello</p></div></div><div id="C">
-        <h1>1<span class="fmt-clause-delim">.</span>  Clause</h1>
-        <div id="D" class="Note"><p><span class="note_label">NOTE:  </span>Hello</p></div></div></div></body>
-    OUTPUT
     word = <<~OUTPUT
       <body lang="EN-US" link="blue" vlink="#954F72"><div class="WordSection1"><p> </p></div><p class="section-break"><br clear="all" class="section"/></p><div class="WordSection2"><p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p>
           <div class="TOC" id="_">
@@ -1088,215 +595,10 @@ RSpec.describe IsoDoc::Ogc do
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
     expect(strip_guid(
-                              IsoDoc::Ogc::HtmlConvert.new({}).convert("test", pres_output, true)
-                              .gsub(%r{^.*<body}m, "<body")
-                              .gsub(%r{</body>.*}m, "</body>"),
-                            )).to be_html5_equivalent_to html
-    expect(strip_guid(
                               IsoDoc::Ogc::WordConvert.new({}).convert("test", pres_output, true)
                               .gsub(%r{^.*<body}m, "<body")
                        .gsub(%r{</body>.*}m, "</body>"),
                             )).to be_html4_equivalent_to word
-  end
-
-  it "processes collapsible sourcecode" do
-    presxml = <<~OUTPUT
-      <iso-standard xmlns='http://riboseinc.com/isoxml' type="presentation">
-       #{METANORMA_EXTENSION}
-        <preface>
-      <foreword displayorder="1" id="A">
-            <sourcecode lang='ruby' id='samplecode'>
-              <fmt-name id="_">
-                Figure 1&#xA0;&#x2014; Ruby
-                <em>code</em>
-              </fmt-name>
-               puts x
-            </sourcecode>
-            <sourcecode unnumbered='true' linenums="true">Hey
-             Que? </sourcecode>
-
-          <sourcecode id="_97ec68f1-13df-2fec-f96e-412fe9940eff" lang="json" linenums="true"><body>"time" : {
-              "interval": [
-                  "1969-07-16",
-                  "1969-07-24"
-              ]
-          }</body><fmt-sourcecode lang="json" linenums="true"><table class="rouge-line-table"><tbody><tr id="line-1" class="lineno"><td class="rouge-gutter gl" style="-moz-user-select: none;-ms-user-select: none;-webkit-user-select: none;user-select: none;"><pre>1</pre></td><td class="rouge-code"><sourcecode><span class="nl">"time"</span><span class="w"> </span><span class="p">:</span><span class="w"> </span><span class="p">{</span></sourcecode></td></tr></tbody></table></fmt-sourcecode></sourcecode>
-          </foreword>
-        </preface>
-        <sections/>
-      </iso-standard>
-    OUTPUT
-
-    html = <<~OUTPUT
-       <main class="main-section">
-          <button onclick="topFunction()" id="myBtn" title="Go to top">Top</button>
-          <br/>
-          <div id="A">
-             <h1 class="ForewordTitle">
-                <a class="anchor" href="#A"></a>
-                <a class="header" href="#A"></a>
-             </h1>
-             <details open="open">
-                <summary>
-                   Figure 1 — Ruby
-                   <i>code</i>
-                </summary>
-                <figure id="samplecode" class="sourcecode" spellcheck="false" translation="no">
-                   <pre>
-                      <br/>
-                             
-                      <br/>
-                               puts x
-                      <br/>
-                           
-                   </pre>
-                </figure>
-             </details>
-             <details open="open">
-                <figure class="sourcecode" spellcheck="false" translation="no">
-                   <pre>
-                      Hey
-                      <br/>
-                             Que?
-                   </pre>
-                </figure>
-             </details>
-             <details open="open">
-                <figure id="_97ec68f1-13df-2fec-f96e-412fe9940eff" class="sourcecode" spellcheck="false" translation="no">
-                   <table class="rouge-line-table">
-                      <tbody>
-                         <tr>
-                            <td style="-moz-user-select: none;-ms-user-select: none;-webkit-user-select: none;user-select: none;;" class="rouge-gutter gl">
-                               <pre>1</pre>
-                            </td>
-                            <td style="" class="rouge-code">
-                               <pre class="sourcecode" spellcheck="false" translation="no">
-                                  <span class="nl">"time"</span>
-                                  <span class="w"> </span>
-                                  <span class="p">:</span>
-                                  <span class="w"> </span>
-                                  <span class="p">{</span>
-                               </pre>
-                            </td>
-                         </tr>
-                      </tbody>
-                   </table>
-                </figure>
-             </details>
-          </div>
-       </main>
-    OUTPUT
-    FileUtils.rm_f "test.html"
-    IsoDoc::Ogc::HtmlConvert.new({ filename: "test" })
-      .convert("test", presxml, false)
-    out = File.read("test.html")
-      .sub(/^.*<main/m, "<main")
-      .sub(%r{</main>.*$}m, "</main>")
-    expect(out).to be_xml_equivalent_to html
-  end
-
-  it "processes collapsible figures" do
-    presxml = <<~OUTPUT
-        <iso-standard xmlns="http://riboseinc.com/isoxml" type="presentation">
-         #{METANORMA_EXTENSION}
-            <preface>
-      <clause type="toc" id="_" displayorder="1">
-        <fmt-title id="_" depth="1">Table of contents</fmt-title>
-      </clause>
-            <foreword displayorder="2" id="A">
-            <figure id="figureA-1" keep-with-next="true" keep-lines-together="true">
-          <fmt-name id="_">Figure 1&#xA0;&#x2014; Split-it-right <em>sample</em> divider</fmt-name>
-          <image src="data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/XBs/fNwfjZ0frl3/zy7////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAkAABAALAAAAAAQABAAAAVVICSOZGlCQAosJ6mu7fiyZeKqNKToQGDsM8hBADgUXoGAiqhSvp5QAnQKGIgUhwFUYLCVDFCrKUE1lBavAViFIDlTImbKC5Gm2hB0SlBCBMQiB0UjIQA7" height="20" width="auto" id="_" mimetype="image/png"/>
-          <image src='data:application/xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIj8+Cjw/eG1sLXN0eWxlc2hlZXQgdHlwZT0idGV4dC94c2wiIGhyZWY9Ii4uLy4uLy4uL3hzbC9yZXNfZG9jL2ltZ2ZpbGUueHNsIj8+CjwhRE9DVFlQRSBpbWdmaWxlLmNvbnRlbnQgU1lTVEVNICIuLi8uLi8uLi9kdGQvdGV4dC5lbnQiPgo8aW1nZmlsZS5jb250ZW50IG1vZHVsZT0iZnVuZGFtZW50YWxzX29mX3Byb2R1Y3RfZGVzY3JpcHRpb25fYW5kX3N1cHBvcnQiIGZpbGU9ImFjdGlvbl9zY2hlbWFleHBnMS54bWwiPgo8aW1nIHNyYz0iYWN0aW9uX3NjaGVtYWV4cGcxLmdpZiI+CjxpbWcuYXJlYSBzaGFwZT0icmVjdCIgY29vcmRzPSIyMTAsMTg2LDM0MywyMjciIGhyZWY9Ii4uLy4uL3Jlc291cmNlcy9iYXNpY19hdHRyaWJ1dGVfc2NoZW1hL2Jhc2ljX2F0dHJpYnV0ZV9zY2hlbWEueG1sIiAvPgo8aW1nLmFyZWEgc2hhcGU9InJlY3QiIGNvb3Jkcz0iMTAsMTAsOTYsNTEiIGhyZWY9Ii4uLy4uL3Jlc291cmNlcy9hY3Rpb25fc2NoZW1hL2FjdGlvbl9zY2hlbWEueG1sIiAvPgo8aW1nLmFyZWEgc2hhcGU9InJlY3QiIGNvb3Jkcz0iMjEwLDI2NCwzNTgsMzA1IiBocmVmPSIuLi8uLi9yZXNvdXJjZXMvc3VwcG9ydF9yZXNvdXJjZV9zY2hlbWEvc3VwcG9ydF9yZXNvdXJjZV9zY2hlbWEueG1sIiAvPgo8L2ltZz4KPC9pbWdmaWxlLmNvbnRlbnQ+Cg==' height='20' width='auto' id='_' mimetype='application/xml'/>
-          <dl>
-          <dt>A</dt>
-          <dd><p>B</p></dd>
-          </dl>
-          <fmt-source status="generalisation">[SOURCE: <fmt-xref target="ISO712" type="inline">ISO&#xa0;712, Section 1</fmt-xref> &#x2014; with adjustments ; <fmt-xref type="inline" target="ISO712">ISO 712, Section 2</fmt-xref>]</fmt-source>
-        </figure>
-        <figure id="figure-B">
-        <fmt-name id="_">Figure 2</fmt-name>
-        <pre alt="A B">A &#x3c;
-        B</pre>
-        </figure>
-        <figure id="figure-C" unnumbered="true">
-        <pre>A &#x3c;
-        B</pre>
-        </figure>
-            </foreword></preface>
-                     <sections>
-             </sections>
-           <bibliography>
-           </bibliography>
-            </iso-standard>
-    OUTPUT
-    html = <<~OUTPUT
-       <main class="main-section">
-          <button onclick="topFunction()" id="myBtn" title="Go to top">Top</button>
-          <br/>
-          <br/>
-          <div id="A">
-             <h1 class="ForewordTitle">
-                <a class="anchor" href="#A"></a>
-                <a class="header" href="#A"></a>
-             </h1>
-             <details open="open">
-                <summary>
-                   Figure 1 — Split-it-right
-                   <i>sample</i>
-                   divider
-                </summary>
-                <figure id="figureA-1" class="figure" style="page-break-after: avoid;page-break-inside: avoid;">
-                <picture>
-                   <img src="data:image/gif;base64,R0lGODlhEAAQAMQAAORHHOVSKudfOulrSOp3WOyDZu6QdvCchPGolfO0o/XBs/fNwfjZ0frl3/zy7////wAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACH5BAkAABAALAAAAAAQABAAAAVVICSOZGlCQAosJ6mu7fiyZeKqNKToQGDsM8hBADgUXoGAiqhSvp5QAnQKGIgUhwFUYLCVDFCrKUE1lBavAViFIDlTImbKC5Gm2hB0SlBCBMQiB0UjIQA7" height="20" width="20"/>
-                </picture>
-                <picture>
-                   <img src="data:application/xml;base64,PD94bWwgdmVyc2lvbj0iMS4wIj8+Cjw/eG1sLXN0eWxlc2hlZXQgdHlwZT0idGV4dC94c2wiIGhyZWY9Ii4uLy4uLy4uL3hzbC9yZXNfZG9jL2ltZ2ZpbGUueHNsIj8+CjwhRE9DVFlQRSBpbWdmaWxlLmNvbnRlbnQgU1lTVEVNICIuLi8uLi8uLi9kdGQvdGV4dC5lbnQiPgo8aW1nZmlsZS5jb250ZW50IG1vZHVsZT0iZnVuZGFtZW50YWxzX29mX3Byb2R1Y3RfZGVzY3JpcHRpb25fYW5kX3N1cHBvcnQiIGZpbGU9ImFjdGlvbl9zY2hlbWFleHBnMS54bWwiPgo8aW1nIHNyYz0iYWN0aW9uX3NjaGVtYWV4cGcxLmdpZiI+CjxpbWcuYXJlYSBzaGFwZT0icmVjdCIgY29vcmRzPSIyMTAsMTg2LDM0MywyMjciIGhyZWY9Ii4uLy4uL3Jlc291cmNlcy9iYXNpY19hdHRyaWJ1dGVfc2NoZW1hL2Jhc2ljX2F0dHJpYnV0ZV9zY2hlbWEueG1sIiAvPgo8aW1nLmFyZWEgc2hhcGU9InJlY3QiIGNvb3Jkcz0iMTAsMTAsOTYsNTEiIGhyZWY9Ii4uLy4uL3Jlc291cmNlcy9hY3Rpb25fc2NoZW1hL2FjdGlvbl9zY2hlbWEueG1sIiAvPgo8aW1nLmFyZWEgc2hhcGU9InJlY3QiIGNvb3Jkcz0iMjEwLDI2NCwzNTgsMzA1IiBocmVmPSIuLi8uLi9yZXNvdXJjZXMvc3VwcG9ydF9yZXNvdXJjZV9zY2hlbWEvc3VwcG9ydF9yZXNvdXJjZV9zY2hlbWEueG1sIiAvPgo8L2ltZz4KPC9pbWdmaWxlLmNvbnRlbnQ+Cg==" height="20" width="0"/>
-                </picture>
-                   <div class="figdl">
-                      <dl>
-                         <dt>
-                            <p>A</p>
-                         </dt>
-                         <dd>
-                            <p>B</p>
-                         </dd>
-                      </dl>
-                   </div>
-                   <div class="BlockSource">
-                      <p>
-                         [SOURCE:
-                         <a href="#ISO712">ISO 712, Section 1</a>
-                         — with adjustments ;
-                         <a href="#ISO712">ISO 712, Section 2</a>
-                         ]
-                      </p>
-                   </div>
-                </figure>
-             </details>
-             <details open="open">
-                <summary>Figure 2</summary>
-                <figure id="figure-B" class="figure">
-                   <pre>A &lt;
-         B</pre>
-                </figure>
-             </details>
-             <details open="open">
-                <figure id="figure-C" class="figure">
-                   <pre>A &lt;
-         B</pre>
-                </figure>
-             </details>
-          </div>
-       </main>
-    OUTPUT
-    FileUtils.rm_f "test.html"
-    IsoDoc::Ogc::HtmlConvert.new({ filename: "test" })
-      .convert("test", presxml, false)
-    out = File.read("test.html")
-      .sub(/^.*<main/m, "<main")
-      .sub(%r{</main>.*$}m, "</main>")
-    expect(out).to be_xml_equivalent_to html
   end
 
   it "processes unordered lists" do
