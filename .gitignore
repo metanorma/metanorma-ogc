@@ -5,9 +5,15 @@
 /.rspec_status
 /Gemfile.lock
 /coverage/
+/.asciidoc.log.txt
+/spec/relatondb/
 /test.doc
 /test.err
+/test.err.html
 /test.html
 /test.pdf
+/test.pdf.err
 /test.presentation.xml
+/test.xml
+/test_htmlimages/
 /test_*_htmlimages/
