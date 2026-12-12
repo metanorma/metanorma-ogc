@@ -44,8 +44,11 @@ module Metanorma
       def output(isodoc_node, inname, outname, format, options={})
         options_preprocess(options)
         case format
-        when :html then IsoDoc::Ogc::HtmlConvert.new(options)
-          .convert(inname, isodoc_node, nil, outname)
+        when :html then Metanorma::Core::Isodoc.create(
+            :ogc, presxml: false, html_engine: :document,
+                  lang: options[:language] || "en",
+                  script: options[:script] || "Latn"
+          ).convert(inname, isodoc_node, nil, outname)
         when :doc then IsoDoc::Ogc::WordConvert.new(options)
           .convert(inname, isodoc_node, nil, outname)
         when :pdf then IsoDoc::Ogc::PdfConvert.new(options)
