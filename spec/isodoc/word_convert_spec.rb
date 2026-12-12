@@ -234,7 +234,7 @@ RSpec.describe IsoDoc::Ogc do
       <table class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;" width="100%">
          <a name="A1" id="A1"></a>
          <thead>
-           <tr>
+           <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
              <th colspan="2" style="font-weight:bold;border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">
               <p class="RecommendationTitle" style="page-break-after:avoid">Permission 1</p>
              </th>
