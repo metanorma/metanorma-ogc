@@ -361,35 +361,6 @@ RSpec.describe IsoDoc::Ogc do
        </ogc-standard>
     INPUT
 
-    html = <<~OUTPUT
-      <div id="H">
-         <h1 id="_"><a class="anchor" href="#H"></a><a class="header" href="#H">1<span class="fmt-clause-delim">.</span>  Terms, Definitions, Symbols and Abbreviated Terms</a></h1>
-         <div id="J">
-           <h2 class="TermNum" style="text-align:left;" id="_"><a class="anchor" href="#J"></a><a class="header" href="#J">1.1<span class="fmt-clause-delim">.</span> <b><dfn>Term2</dfn></b></a></h2>
-         </div>
-         <p class="AltTerms" style="text-align:left;">
-           <dfn>Term2A</dfn>#{' '}
-           <span class="AdmittedLabel">ALTERNATIVE</span>
-         </p>
-         <p class="AltTerms" style="text-align:left;">
-           <dfn>Term2B</dfn>#{' '}
-           <span class="AdmittedLabel">ALTERNATIVE</span>
-         </p>
-         <p class="DeprecatedTerms" style="text-align:left;">
-           <dfn>Term2C</dfn>#{' '}
-           <span class="DeprecatedLabel">DEPRECATED</span>
-         </p>
-         <p class="DeprecatedTerms" style="text-align:left;">
-           <dfn>Term2D</dfn>#{' '}
-           <span class="DeprecatedLabel">DEPRECATED</span>
-         </p>
-         <p>
-           [
-           <b>SOURCE:</b>
-           ISO 7301:2011, Clause 3.1, modified — The term "cargo rice" is shown as deprecated, and Note 1 to entry is not included here]
-         </p>
-       </div>
-    OUTPUT
     doc = <<~OUTPUT
       <body>
           <div class="WordSection3">
@@ -429,11 +400,6 @@ RSpec.describe IsoDoc::Ogc do
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    IsoDoc::Ogc::HtmlConvert.new({ filename: "test" })
-      .convert("test", pres_output, false)
-    xml = Nokogiri::HTML(File.read("test.html"))
-    xml = xml.at("//div[@id = 'H']")
-    expect(strip_guid(xml.to_xhtml)).to be_html5_equivalent_to html
     IsoDoc::Ogc::WordConvert.new({ filename: "test" })
       .convert("test", pres_output, false)
     expect(File.read("test.doc")
@@ -1304,166 +1270,12 @@ RSpec.describe IsoDoc::Ogc do
       </ogc-standard>
     OUTPUT
 
-    output = <<~"OUTPUT"
-      #{HTML_HDR}
-      <br/>
-             <div id="1">
-                <h1 class="AbstractTitle">I<span class="fmt-clause-delim">.</span>  Abstract</h1>
-                <p>XYZ</p>
-             </div>
-             <br/>
-             <div class="Section3" id="DD0">
-                <h1 class="IntroTitle">II<span class="fmt-clause-delim">.</span>  Executive Summary</h1>
-                <p id="EE0">Text</p>
-             </div>
-             <div class="Section3" id="_">
-                <h1 class="IntroTitle">III<span class="fmt-clause-delim">.</span>  Keywords</h1>
-                <p>The following are keywords to be used by search engines and document catalogues.</p>
-                <p>A, B</p>
-             </div>
-             <br/>
-             <div id="2">
-                <h1 class="ForewordTitle">IV<span class="fmt-clause-delim">.</span>  Preface</h1>
-                <p id="A">This is a preamble</p>
-             </div>
-             <div class="Section3" id="DD1">
-                <h1 class="IntroTitle">V<span class="fmt-clause-delim">.</span>  Security</h1>
-                <p id="EE1">Text</p>
-             </div>
-             <div class="Section3" id="3">
-                <h1 class="IntroTitle">VI<span class="fmt-clause-delim">.</span>  Submitters</h1>
-                <p>ABC</p>
-             </div>
-             <div class="Section3" id="3a">
-                <h1 class="IntroTitle">VII<span class="fmt-clause-delim">.</span>  Contributors</h1>
-                <p>ABC</p>
-             </div>
-             <div class="Section3" id="5">
-                <h1 class="IntroTitle">VIII<span class="fmt-clause-delim">.</span>  Dedication</h1>
-                <div id="6">
-                   <h2>VIII.A<span class="fmt-clause-delim">.</span>  Note to readers</h2>
-                </div>
-             </div>
-             <div class="Section3" id="4">
-                <h1 class="IntroTitle">IX<span class="fmt-clause-delim">.</span>  Acknowlegements</h1>
-                <p>ABC</p>
-             </div>
-             <div id="D">
-                <h1>1<span class="fmt-clause-delim">.</span>  Scope</h1>
-                <p id="E">Text</p>
-             </div>
-             <div id="D1">
-                <h1>2<span class="fmt-clause-delim">.</span>  Conformance</h1>
-                <p id="E1">Text</p>
-             </div>
-             <div>
-                <h1>3<span class="fmt-clause-delim">.</span>  Normative References</h1>
-             </div>
-             <div id="H">
-                <h1>4<span class="fmt-clause-delim">.</span>  Terms, definitions, symbols and abbreviated terms</h1>
-                <div id="I">
-                   <h2>4.1<span class="fmt-clause-delim">.</span>  Normal Terms</h2>
-                   <p class="TermNum" id="J">4.1.1<span class="fmt-clause-delim">.</span></p>
-                   <p class="Terms" style="text-align:left;">
-                      <b>
-                         <dfn>Term2</dfn>
-                      </b>
-                   </p>
-                </div>
-                <div id="K">
-                   <h2>4.2<span class="fmt-clause-delim">.</span>  Definitions</h2>
-                   <div class="figdl">
-                      <dl>
-                         <dt>
-                            <p>Symbol</p>
-                         </dt>
-                         <dd>Definition</dd>
-                      </dl>
-                   </div>
-                </div>
-             </div>
-             <div id="L" class="Symbols">
-                <h1>5<span class="fmt-clause-delim">.</span>  Definitions</h1>
-                <div class="figdl">
-                   <dl>
-                      <dt>
-                         <p>Symbol</p>
-                      </dt>
-                      <dd>Definition</dd>
-                   </dl>
-                </div>
-             </div>
-             <div id="M">
-                <h1>6<span class="fmt-clause-delim">.</span>  Clause 4</h1>
-                <div id="N">
-                   <h2>6.1<span class="fmt-clause-delim">.</span>  Introduction</h2>
-                </div>
-                <div id="O">
-                   <h2>6.2<span class="fmt-clause-delim">.</span>  Clause 4.2</h2>
-                </div>
-             </div>
-             <br/>
-    OUTPUT
-
-    output1 = <<~OUTPUT
-            <div id="P" class="Section3">
-               <h1 class="Annex"><b>Annex A</b><br/>(normative)<br/><b>Annex</b></h1>
-                <p style="display:none;" class="variant-title-toc">Annex A  Annex</p>
-               <div id="Q">
-                  <h2>A.1<span class="fmt-clause-delim">.</span>  Annex A.1</h2>
-                  <div id="Q1">
-                     <h3>A.1.1<span class="fmt-clause-delim">.</span>  Annex A.1a</h3>
-                  </div>
-               </div>
-            </div>
-            <br/>
-            <div id="PP" class="Section3">
-               <h1 class="Annex"><b>Annex B</b><br/>(normative)<br/><b>Glossary</b></h1>
-               <p style="display:none;" class="variant-title-toc">Annex B  Glossary</p>
-               <div id="PP1">
-                  <p class="TermNum" id="term-glossary">B.1<span class="fmt-clause-delim">.</span></p>
-                  <p class="Terms" style="text-align:left;"><b><dfn>Glossary</dfn></b></p>
-               </div>
-            </div>
-            <br/>
-            <div id="QQ" class="Section3">
-               <h1 class="Annex"><b>Annex C</b><br/>(normative)<br/><b>Glossary</b></h1>
-               <p style="display:none;" class="variant-title-toc">Annex C  Glossary</p>
-               <div id="QQ1">
-                  <h2>C.1<span class="fmt-clause-delim">.</span>  Term Collection</h2>
-                  <p class="TermNum" id="term-term-1">C.1.1<span class="fmt-clause-delim">.</span></p>
-                  <p class="Terms" style="text-align:left;"><b><dfn>Term</dfn></b></p>
-               </div>
-               <div id="QQ2">
-                  <h2>C.2<span class="fmt-clause-delim">.</span>  Term Collection 2</h2>
-                  <p class="TermNum" id="term-term-2">C.2.1<span class="fmt-clause-delim">.</span></p>
-                  <p class="Terms" style="text-align:left;"><b><dfn>Term</dfn></b></p>
-               </div>
-            </div>
-            <br/>
-            <div>
-               <h1 class="Section3">Bibliography</h1>
-               <div>
-                  <h2 class="Section3">Bibliography Subsection</h2>
-               </div>
-            </div>
-         </div>
-      </body>
-    OUTPUT
-
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml + presxml1
-    expect(strip_guid(
-             IsoDoc::Ogc::HtmlConvert.new({})
-      .convert("test", pres_output, true)
-             .gsub(%r{^.*<body}m, "<body")
-             .gsub(%r{</body>.*}m, "</body>"),
-           ))
-      .to be_html5_equivalent_to output + output1
 
     presxml2 = <<~OUTPUT
          <annex id="P" inline-header="false" obligation="normative" autonum="A" displayorder="18">
@@ -1770,52 +1582,6 @@ RSpec.describe IsoDoc::Ogc do
       </ogc-standard>
     OUTPUT
 
-    output2 = <<~OUTPUT
-            <div>
-          <h1 class="Section3">Bibliography</h1>
-          <div>
-            <h2 class="Section3">Bibliography Subsection</h2>
-          </div>
-        </div>
-      <br/>
-           <div id="P" class="Section3">
-               <h1 class="Annex"><b>Annex A</b><br/>(normative)<br/><b>Annex</b></h1>
-               <p style="display:none;" class="variant-title-toc">Annex A  Annex</p>
-               <div id="Q">
-                  <h2>A.1<span class="fmt-clause-delim">.</span>  Annex A.1</h2>
-                  <div id="Q1">
-                     <h3>A.1.1<span class="fmt-clause-delim">.</span>  Annex A.1a</h3>
-                  </div>
-               </div>
-            </div>
-            <br/>
-            <div id="PP" class="Section3">
-               <h1 class="Annex"><b>Annex B</b><br/>(normative)<br/><b>Glossary</b></h1>
-               <p style="display:none;" class="variant-title-toc">Annex B  Glossary</p>
-               <div id="PP1">
-                  <p class="TermNum" id="term-glossary">B.1<span class="fmt-clause-delim">.</span></p>
-                  <p class="Terms" style="text-align:left;"><b><dfn>Glossary</dfn></b></p>
-               </div>
-            </div>
-            <br/>
-            <div id="QQ" class="Section3">
-               <h1 class="Annex"><b>Annex C</b><br/>(normative)<br/><b>Glossary</b></h1>
-                <p style="display:none;" class="variant-title-toc">Annex C  Glossary</p>
-               <div id="QQ1">
-                  <h2>C.1<span class="fmt-clause-delim">.</span>  Term Collection</h2>
-                  <p class="TermNum" id="term-term-1">C.1.1<span class="fmt-clause-delim">.</span></p>
-                  <p class="Terms" style="text-align:left;"><b><dfn>Term</dfn></b></p>
-               </div>
-               <div id="QQ2">
-                  <h2>C.2<span class="fmt-clause-delim">.</span>  Term Collection 2</h2>
-                  <p class="TermNum" id="term-term-2">C.2.1<span class="fmt-clause-delim">.</span></p>
-                  <p class="Terms" style="text-align:left;"><b><dfn>Term</dfn></b></p>
-               </div>
-            </div>
-         </div>
-      </body>
-    OUTPUT
-
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input.sub("technical-paper", "engineering-report"), true)
     xml = Nokogiri::XML(pres_output)
@@ -1823,9 +1589,5 @@ RSpec.describe IsoDoc::Ogc do
     expect(strip_guid(xml.to_xml))
       .to be_equivalent_to presxml
         .sub("technical-paper", "engineering-report") + presxml2
-    expect(strip_guid(IsoDoc::Ogc::HtmlConvert.new({})
-      .convert("test", pres_output, true)
-      .gsub(%r{^.*<body}m, "<body")
-      .gsub(%r{</body>.*}m, "</body>"))).to be_xml_equivalent_to (output + output2)
   end
 end

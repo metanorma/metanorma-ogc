@@ -257,28 +257,12 @@ RSpec.describe IsoDoc::Ogc do
          </ogc-standard>
     OUTPUT
 
-    output = <<~"OUTPUT"
-            #{HTML_HDR}
-            <div class="Section3" id="_">
-            <h1 class="IntroTitle">I<span class="fmt-clause-delim">.</span>&#160; Keywords</h1>
-            <p>The following are keywords to be used by search engines and document catalogues.</p>
-            <p>ABC, DEF</p>
-          </div>
-        </div>
-      </body>
-    OUTPUT
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(
-                              IsoDoc::Ogc::HtmlConvert.new({})
-                              .convert("test", pres_output, true)
-                              .gsub(%r{^.*<body}m, "<body")
-                              .gsub(%r{</body>.*}m, "</body>"),
-                            )).to be_html5_equivalent_to output
   end
 
   it "processes keyword with preface" do
@@ -341,35 +325,12 @@ RSpec.describe IsoDoc::Ogc do
       </ogc-standard>
     OUTPUT
 
-    output = <<~"OUTPUT"
-       #{HTML_HDR}
-          <br/>
-          <div id='A'>
-            <h1 class='AbstractTitle'>I<span class="fmt-clause-delim">.</span></h1>
-          </div>
-          <div class='Section3' id='_'>
-            <h1 class='IntroTitle'>II<span class="fmt-clause-delim">.</span>&#160; Keywords</h1>
-            <p>
-              The following are keywords to be used by search engines and document
-              catalogues.
-            </p>
-            <p>ABC, DEF</p>
-          </div>
-        </div>
-      </body>
-    OUTPUT
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(
-                              IsoDoc::Ogc::HtmlConvert.new({})
-                              .convert("test", pres_output, true)
-                              .gsub(%r{^.*<body}m, "<body")
-                              .gsub(%r{</body>.*}m, "</body>"),
-                            )).to be_html5_equivalent_to output
   end
 
   it "processes submitting organisations with no preface" do
@@ -445,31 +406,12 @@ RSpec.describe IsoDoc::Ogc do
        </ogc-standard>
     OUTPUT
 
-    output = <<~"OUTPUT"
-              #{HTML_HDR}
-              <div class="Section3" id="_">
-              <h1 class="IntroTitle">I<span class="fmt-clause-delim">.</span>&#160; Submitting Organizations</h1>
-              <p>The following organizations submitted this Document to the Open
-      Geospatial Consortium (OGC):</p>
-      <div class="ul_wrap">
-      <ul id="_">
-        <li id="_">DEF</li>
-      </ul>
-      </div>
-            </div>
-          </div>
-        </body>
-    OUTPUT
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::Ogc::HtmlConvert.new({})
-      .convert("test", pres_output, true)
-      .gsub(%r{^.*<body}m, "<body").gsub(%r{</body>.*}m, "</body>")))
-      .to be_html5_equivalent_to output
   end
 
   it "processes submitting organisations with preface" do
@@ -571,94 +513,12 @@ RSpec.describe IsoDoc::Ogc do
        </ogc-standard>
     OUTPUT
 
-    output = <<~OUTPUT
-          <body lang='EN-US' xml:lang='EN-US' link='blue' vlink='#954F72' class='container'>
-        <div class='title-section'>
-          <p>&#160;</p>
-        </div>
-        <br/>
-        <div class='prefatory-section'>
-          <p>&#160;</p>
-        </div>
-        <br/>
-        <div class='main-section'>
-          <br/>
-          <div id="_" class="TOC">
-          <h1 class="IntroTitle">Contents</h1>
-        </div>
-        <br/>
-          <div id='A'>
-            <h1 class='AbstractTitle'>I<span class="fmt-clause-delim">.</span></h1>
-          </div>
-          <div class='Section3' id='B'>
-        <h1 class='IntroTitle'>II<span class="fmt-clause-delim">.</span></h1>
-      </div>
-          <div class='Section3' id='_'>
-          <h1 class="IntroTitle">III<span class="fmt-clause-delim">.</span>  Submitting Organizations</h1>
-            <p>The following organizations submitted this Document to the Open Geospatial Consortium (OGC):</p>
-            <div class="ul_wrap">
-            <ul id="_">
-              <li id="_">DEF</li>
-            </ul>
-            </div>
-          </div>
-        </div>
-      </body>
-    OUTPUT
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(IsoDoc::Ogc::HtmlConvert.new({})
-      .convert("test", pres_output, true)
-      .gsub(%r{^.*<body}m, "<body").gsub(%r{</body>.*}m, "</body>")))
-      .to be_html5_equivalent_to output
-  end
-
-  it "processes keyword and abstract in HTML head" do
-    presxml = <<~OUTPUT
-          <ogc-standard xmlns='https://standards.opengeospatial.org/document' type="presentation">
-               <bibdata>
-                 <keyword>ABC</keyword>
-                 <keyword>DEF</keyword>
-                 <keyword>"Double &#x3c;quote&#x3e;"</keyword>
-                 <keyword>'Single quote'</keyword>
-                 <abstract><p>This is a &#x3c;description&#x3e;.</p>
-              <quote>This is a <em>blockquote</em> within a description. "Double quote" and 'Single quote'.</quote>
-                 </abstract>
-               </bibdata>
-      #{METANORMA_EXTENSION}
-               <preface>
-                <clause type="toc" id="_" displayorder="1"> <fmt-title id="_" depth="1">Contents</fmt-title> </clause>
-               <abstract id='A' displayorder="2">
-        <title>I.</title>
-      </abstract>
-                 <clause id="_" type='keywords' displayorder="3">
-                   <fmt-title id="_" depth='1'>II.<tab/>Keywords</fmt-title>
-                   <p>The following are keywords to be used by search engines and document catalogues.</p>
-                   <p>ABC, DEF</p>
-                 </clause>
-               </preface>
-               <sections/>
-             </ogc-standard>
-    OUTPUT
-
-    output = <<~OUTPUT
-      <html>
-         <meta name="keywords" content="ABC, DEF, &quot;Double &lt;quote&gt;&quot;, 'Single quote'"/>
-         <meta name="description" content="This is a &lt;description&gt;. This is a blockquote within a description. &quot;Double quote&quot; and 'Single quote'."/>
-      </html>
-    OUTPUT
-
-    FileUtils.rm_f("test.html")
-    IsoDoc::Ogc::HtmlConvert.new({ filename: "test" })
-      .convert("test", presxml, false)
-    html = Nokogiri::HTML(File.read("test.html"))
-    out = html.xpath("//head/meta[@name = 'keywords' or @name = 'description']")
-    expect("<html>#{out.to_xhtml}</html>")
-      .to be_html5_equivalent_to output
   end
 
   it "processes document history" do

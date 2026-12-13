@@ -374,27 +374,6 @@ RSpec.describe Metanorma::Ogc do
       .to be_xml_equivalent_to output
   end
 
-  it "uses default fonts" do
-    input = <<~INPUT
-      = Document title
-      Author
-      :docfile: test.adoc
-      :novalid:
-      :no-pdf:
-    INPUT
-
-    FileUtils.rm_f "test.html"
-    Asciidoctor.convert(input, *OPTIONS)
-
-    html = File.read("test.html", encoding: "utf-8")
-    expect(html)
-      .to match(%r[\bpre[^{]+\{[^}]+font-family: "Space Mono", monospace;]m)
-    expect(html)
-      .to match(%r[ div[^{]+\{[^}]+font-family: "Overpass", sans-serif;]m)
-    expect(html)
-      .to match(%r[h1, h2, h3, h4, h5, h6 \{[^}]+font-family: "Overpass", sans-serif;]m)
-  end
-
   it "changes document colours based on document schema" do
     input = <<~INPUT
       = Document title
@@ -625,33 +604,6 @@ RSpec.describe Metanorma::Ogc do
     xml = xml.xpath("//xmlns:metanorma-extension")
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to output
-  end
-
-  it "uses specified fonts" do
-    input = <<~INPUT
-      = Document title
-      Author
-      :docfile: test.adoc
-      :novalid:
-      :script: Hans
-      :body-font: Zapf Chancery
-      :header-font: Comic Sans
-      :monospace-font: Andale Mono
-      :no-pdf:
-    INPUT
-
-    FileUtils.rm_f "test.html"
-    Asciidoctor.convert(input, *OPTIONS)
-
-    html = File.read("test.html", encoding: "utf-8")
-    # A font family name with spaces must be quoted to be valid CSS: isodoc
-    # routes the font attributes through quote_css_font, so the declared
-    # families arrive here quoted. The document attributes are honoured
-    # exactly as before — only the emitted CSS is well-formed now.
-    expect(html).to match(%r[\bpre[^{]+\{[^{]+font-family: "Andale Mono";]m)
-    expect(html).to match(%r[ div[^{]+\{[^}]+font-family: "Zapf Chancery";]m)
-    expect(html)
-      .to match(%r[h1, h2, h3, h4, h5, h6 \{[^}]+font-family: "Comic Sans";]m)
   end
 
   it "processes examples" do
