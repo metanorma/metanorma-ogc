@@ -1,5 +1,5 @@
 module Metanorma
   module Ogc
-    VERSION = "2.10.8".freeze
+    VERSION = "2.10.9".freeze
   end
 end
