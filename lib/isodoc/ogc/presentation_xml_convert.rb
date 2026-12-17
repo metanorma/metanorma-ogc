@@ -7,6 +7,7 @@ module IsoDoc
       def initialize(options)
         @libdir = File.dirname(__FILE__)
         super
+        @source_theme ||= "ogc"
       end
 
       def convert1(docxml, filename, dir)
@@ -15,9 +16,6 @@ module IsoDoc
         super
       end
 
-      def rouge_css_location
-        File.read(File.join(@libdir, "html", "rouge.css"))
-      end
 
       def bibdata(docxml)
         docxml.xpath(ns("//bibdata/contributor[@type = 'author']")).each do |a|
