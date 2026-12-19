@@ -16691,13 +16691,13 @@
 					<xsl:variable name="dc_creator">
 						<xsl:for-each select="(//mn:metanorma)[1]/mn:bibdata">
 							<rdf:Seq>
-								<xsl:for-each select="mn:contributor[mn:role[not(mn:description)]/@type='author']">
+								<xsl:for-each select="mn:contributor[mn:role[not(mn:description)]/@type='author']/mn:organization/mn:name">
 									<rdf:li>
-										<xsl:value-of select="mn:organization/mn:name"/>
+										<xsl:value-of select="."/>
 									</rdf:li>
-									<!-- <xsl:if test="position() != last()">; </xsl:if> -->
 								</xsl:for-each>
 							</rdf:Seq>
+
 						</xsl:for-each>
 					</xsl:variable>
 					<xsl:if test="normalize-space($dc_creator) != ''">
