@@ -1,4 +1,5 @@
 require "metanorma/processor"
+require "metanorma/docx"
 
 module Metanorma
   module Ogc
@@ -14,6 +15,7 @@ module Metanorma
         super.merge(
           html: "html",
           doc: "doc",
+          docx: "docx",
           pdf: "pdf",
         )
       end
@@ -55,6 +57,8 @@ module Metanorma
           ).convert(inname, isodoc_node, nil, outname)
         when :doc then IsoDoc::Ogc::WordConvert.new(options)
           .convert(inname, isodoc_node, nil, outname)
+        when :docx
+          Metanorma::Docx.convert(isodoc_node || inname, outname)
         when :pdf then IsoDoc::Ogc::PdfConvert.new(options)
           .convert(inname, isodoc_node, nil, outname)
         when :presentation then IsoDoc::Ogc::PresentationXMLConvert.new(options)
