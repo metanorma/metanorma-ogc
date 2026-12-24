@@ -27,6 +27,52 @@ RSpec.describe Metanorma::Ogc::Processor do
   end
 
   describe "Word output" do
+    let(:sample_xml) do
+      <<~XML
+        <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+          <bibdata><title language="en">Standalone</title></bibdata>
+          <sections><clause id="A"><title>Scope</title>
+            <p>Standalone content</p>
+          </clause></sections>
+        </metanorma>
+      XML
+    end
+
+    it "writes :doc with the supported formats from extract_options" do
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "standalone")
+        options = processor.extract_options("= Standalone\n")
+        expect(options[:output_formats]).to include(:doc, :docx)
+        processor.output(sample_xml, "in.xml", "#{path}.doc", :doc, options)
+        expect(File.exist?("#{path}.doc")).to be false
+        Zip::File.open("#{path}.docx") do |zip|
+          expect(zip.read("word/document.xml")).to include("Standalone content")
+        end
+      end
+    end
+
+    it "writes :doc when reusing options from presentation conversion" do
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "standalone")
+        input = "#{path}.presentation.xml"
+        options = {}
+        processor.output(sample_xml, "#{path}.xml", input, :presentation,
+                         options)
+        expect(options[:output_formats]).to include(:doc, :docx)
+        processor.output(nil, input, "#{path}.docx", :doc, options)
+        Zip::File.open("#{path}.docx") do |zip|
+          expect(zip.read("word/document.xml")).to include("Standalone content")
+        end
+      end
+    end
+
+    it "preserves the exact path of an explicit DOCX destination" do
+      allow(Metanorma::Docx).to receive(:convert)
+      processor.output(sample_xml, "in.xml", "Report.DOCX", :docx)
+      expect(Metanorma::Docx).to have_received(:convert)
+        .with(sample_xml, "Report.DOCX").once
+    end
+
     it "keeps metanorma-iso 3.4.2 supported" do
       gem = Gem.loaded_specs.fetch("metanorma-ogc")
       iso = gem.runtime_dependencies.find { |dep| dep.name == "metanorma-iso" }

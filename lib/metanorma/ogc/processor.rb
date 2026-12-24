@@ -48,9 +48,7 @@ module Metanorma
 
       def output(isodoc_node, inname, outname, format, options={})
         if %i[doc docx].include?(format)
-          # Compile passes only the formats selected for this build. Both
-          # aliases target the same file, so let :docx own it when selected.
-          return if format == :doc && options.dig(:output_formats, :docx)
+          return if format == :doc && compiling_docx?(isodoc_node, options)
 
           return Metanorma::Docx.convert(isodoc_node || inname,
                                          docx_path(inname, outname))
@@ -71,9 +69,19 @@ module Metanorma
 
       private
 
+      # Compile supplies the presentation file, source filename and shared
+      # work directory, and filters output_formats to the selected writers.
+      # Standalone callers can have the full list of supported formats.
+      def compiling_docx?(node, options)
+        node.nil? && options[:sourcefilename] && options[:workdir] &&
+          options.dig(:output_formats, :docx)
+      end
+
       def docx_path(input, output)
         output ||= input.to_s.sub(/(?:\.presentation)?\.xml\z/i, "")
-        output.to_s.sub(/(?:\.docx?)?\z/i, ".docx")
+        return output.to_s if /\.docx\z/i.match?(output.to_s)
+
+        output.to_s.sub(/(?:\.doc)?\z/i, ".docx")
       end
 
       def html_converter(options)
