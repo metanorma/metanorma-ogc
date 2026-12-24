@@ -27,6 +27,20 @@ RSpec.describe Metanorma::Ogc::Processor do
   end
 
   describe "Word output" do
+    it "keeps metanorma-iso 3.4.2 supported" do
+      gem = Gem.loaded_specs.fetch("metanorma-ogc")
+      iso = gem.runtime_dependencies.find { |dep| dep.name == "metanorma-iso" }
+      expect(iso.requirement).to be_satisfied_by(Gem::Version.new("3.4.2"))
+    end
+
+    it "delegates the standalone converter call to core" do
+      allow(Metanorma::Docx).to receive(:convert)
+      converter = Metanorma::Ogc::Converter.new(:ogc, {}).doc_converter(nil)
+      converter.convert("in.presentation.xml", nil, false, "out.docx")
+      expect(Metanorma::Docx).to have_received(:convert)
+        .with("in.presentation.xml", "out.docx").once
+    end
+
     def compile_word(*formats)
       Dir.mktmpdir do |dir|
         path = File.join(dir, "sample")
@@ -49,10 +63,9 @@ RSpec.describe Metanorma::Ogc::Processor do
     end
 
     it "uses one writer when a compile requests both Word formats" do
-      converter = IsoDoc::Ogc::Docx::Converter
-      allow(converter).to receive(:new).and_call_original
+      allow(Metanorma::Docx).to receive(:convert).and_call_original
       compile_word(:doc, :docx) do |path|
-        expect(converter).to have_received(:new).once
+        expect(Metanorma::Docx).to have_received(:convert).once
         expect(File.exist?("#{path}.doc")).to be false
         Zip::File.open("#{path}.docx") do |zip|
           expect(zip.read("word/document.xml")).to include("Requirements")
@@ -61,6 +74,13 @@ RSpec.describe Metanorma::Ogc::Processor do
     end
 
     %i[doc docx].each do |format|
+      it "derives the :#{format} output path from the presentation file" do
+        allow(Metanorma::Docx).to receive(:convert)
+        processor.output(nil, "in.presentation.xml", nil, format)
+        expect(Metanorma::Docx).to have_received(:convert)
+          .with("in.presentation.xml", "in.docx").once
+      end
+
       it "compiles :#{format} alone from numbered presentation XML" do
         compile_word(format) do |path|
           expect(File.exist?("#{path}.presentation.xml")).to be true
@@ -74,7 +94,7 @@ RSpec.describe Metanorma::Ogc::Processor do
         end
       end
 
-      it "preserves the OGC white-paper layout for :#{format} from a file" do
+      it "sends white-paper files to core for :#{format}" do
         Dir.mktmpdir do |dir|
           path = File.join(dir, "paper")
           input = "#{path}.presentation.xml"
@@ -87,18 +107,19 @@ RSpec.describe Metanorma::Ogc::Processor do
               <sections><clause><p>Sample text</p></clause></sections>
             </metanorma>
           XML
+          allow(Metanorma::Docx).to receive(:convert).and_call_original
           processor.output(nil, input, "#{path}.doc", format)
+          expect(Metanorma::Docx).to have_received(:convert)
+            .with(input, "#{path}.docx").once
           expect(File.exist?("#{path}.doc")).to be false
           Zip::File.open("#{path}.docx") do |zip|
-            doc = Nokogiri::XML(zip.read("word/document.xml"))
-            expect(doc.xpath("//w:pgSz/@w:w").map(&:text))
-              .to eq(%w[12240 12240 12240])
-            expect(zip.read("word/styles.xml")).to include("Roboto")
+            expect(zip.read("word/document.xml")).to include("White paper",
+                                                             "Sample text")
           end
         end
       end
 
-      it "writes an OGC DOCX for :#{format}" do
+      it "sends in-memory XML to core for :#{format}" do
         Dir.mktmpdir do |dir|
           path = File.join(dir, "out")
           xml = <<~XML
@@ -107,12 +128,14 @@ RSpec.describe Metanorma::Ogc::Processor do
               <sections><clause><p>Sample text</p></clause></sections>
             </metanorma>
           XML
+          allow(Metanorma::Docx).to receive(:convert).and_call_original
           processor.output(xml, "in.xml", "#{path}.#{format}", format)
+          expect(Metanorma::Docx).to have_received(:convert)
+            .with(xml, "#{path}.docx").once
           expect(File.exist?("#{path}.doc")).to be false
           Zip::File.open("#{path}.docx") do |zip|
             expect(zip.read("word/document.xml")).to include("Sample text",
                                                              "Document title")
-            expect(zip.read("word/styles.xml")).to include("EB Garamond")
           end
         end
       end

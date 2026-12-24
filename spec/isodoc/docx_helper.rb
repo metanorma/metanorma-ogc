@@ -11,7 +11,7 @@ module DocxHelper
   def word_package(xml, &block)
     Dir.mktmpdir do |dir|
       path = File.join(dir, "test.docx")
-      IsoDoc::Ogc::Docx::Converter.new.convert("test", xml, false, path)
+      Metanorma::Ogc::Processor.new.output(xml, "test", path, :docx)
       Zip::File.open(path, &block)
     end
   end
