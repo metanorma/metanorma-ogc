@@ -84,12 +84,17 @@ RSpec.describe Metanorma::Ogc::Processor do
       expect(iso.requirement).not_to be_satisfied_by(Gem::Version.new("3.4.2"))
     end
 
-    it "uses the ISO-based OGC adapter for standalone conversion" do
+    def spy_on_docx_adapter
       require "isodoc/ogc/docx/adapter"
 
-      expect(IsoDoc::Ogc::Docx::Adapter).to be < IsoDoc::Iso::Docx::Adapter
       adapter = instance_spy(IsoDoc::Ogc::Docx::Adapter)
       allow(IsoDoc::Ogc::Docx::Adapter).to receive(:new).and_return(adapter)
+      adapter
+    end
+
+    it "uses the ISO-based OGC adapter for standalone conversion" do
+      adapter = spy_on_docx_adapter
+      expect(IsoDoc::Ogc::Docx::Adapter).to be < IsoDoc::Iso::Docx::Adapter
       converter = Metanorma::Ogc::Converter.new(:ogc, {}).doc_converter(nil)
       converter.convert("in.presentation.xml", nil, false, "out.docx")
       expect(adapter).to have_received(:convert)
@@ -130,6 +135,13 @@ RSpec.describe Metanorma::Ogc::Processor do
     end
 
     %i[doc docx].each do |format|
+      it "delegates :#{format} to the OGC DOCX adapter" do
+        adapter = spy_on_docx_adapter
+        processor.output(sample_xml, "in.presentation.xml", "out.docx", format)
+        expect(adapter).to have_received(:convert)
+          .with(sample_xml, "out.docx").once
+      end
+
       it "derives the :#{format} output path from the presentation file" do
         Dir.mktmpdir do |dir|
           path = File.join(dir, "in")
