@@ -377,6 +377,20 @@ RSpec.describe IsoDoc::Ogc do
     expect(word.xpath("//tc/tcPr/tcW/@w").map { |w| w.text.to_i }).to eq(widths)
   end
 
+  it "shares the page by longest word when the words only just fit" do
+    cells = (["Transportation"] +
+             (["Identification of trends in normalization data"] * 4))
+      .map { |text| "<td>#{text}</td>" }
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <sections><clause id="a"><table id="t"><tbody>
+        <tr>#{cells.join}</tr>
+      </tbody></table></clause></sections>
+    XML
+    widths = word.xpath("//tblGrid/gridCol/@w").map { |w| w.text.to_i }
+    expect(widths.sum).to eq(9752)
+    expect(widths.max - widths.min).to be < 10
+  end
+
   it "keeps linked words of a narrow column whole" do
     long = "Heterogeneous 3D models, for example textured terrain. " * 3
     word = word_parts(ogc_document(<<~XML)).fetch("document")

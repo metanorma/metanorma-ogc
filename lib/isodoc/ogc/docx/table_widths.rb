@@ -42,13 +42,18 @@ module IsoDoc
 
         def twips
           needs = minimums
-          return @widths if needs.sum > @widths.sum
           return @widths if @widths.zip(needs).all? { |w, need| w >= need }
 
-          fit(needs)
+          needs.sum > @widths.sum ? squeeze(needs) : fit(needs)
         end
 
         private
+
+        # The words of all columns do not fit side by side, or only just.
+        def squeeze(needs)
+          total = @widths.sum
+          round_up(needs.map { |need| need * total / needs.sum }, needs)
+        end
 
         # The columns that are wide enough share what the others leave, in
         # proportion to the space they have beyond their own longest word.
