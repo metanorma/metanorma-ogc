@@ -1,8 +1,136 @@
 require "spec_helper"
+require_relative "docx_helper"
 
 RSpec.describe IsoDoc::Ogc do
+  include DocxHelper
+
+  it "preserves repeated terms introductions and their lists" do
+    input = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+        <sections><terms><fmt-title>Terms</fmt-title>
+          <p>For the purposes of this document,</p>
+          <ul><li><p>First definition</p></li></ul>
+          <p>For the purposes of this document,</p>
+          <ul><li><p>Second definition</p></li></ul>
+        </terms></sections>
+      </metanorma>
+    XML
+    word = word_parts(input).fetch("document")
+    expect(paragraphs(word, "BodyText"))
+      .to eq(["For the purposes of this document,"] * 2)
+    expect(paragraphs(word, "ListContinue1"))
+      .to eq(["First definition", "Second definition"])
+  end
+
+  it "keeps one linked citation when both forms contain the reference" do
+    input = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+        <sections><clause><p>See <eref id="ref" bibitemid="bib"><localityStack>
+          <locality type="clause"><referenceFrom>1</referenceFrom></locality>
+        </localityStack>OGC</eref><semx
+          element="eref" source="ref"><fmt-xref target="bib">OGC</fmt-xref></semx>
+          and <xref id="x" target="abc">ABC</xref><semx element="xref" source="x">
+          <fmt-xref target="abc">ABC</fmt-xref></semx>.</p>
+        </clause></sections>
+      </metanorma>
+    XML
+    word = word_parts(input).fetch("document")
+    link = word.at("//hyperlink[@anchor='bib']")
+    expect(word_text(link.parent)).to eq("See OGC and ABC.")
+    expect(word_text(word.at("//hyperlink[@anchor='abc']"))).to eq("ABC")
+  end
+
+  it "keeps lists and source code inside provision descriptions" do
+    xml = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+        <sections><clause><requirement><fmt-provision>
+          <table class="modspec" id="req"><tbody><tr><td>
+            <semx element="description">Start <tt>code</tt>
+              <ol><li><p>List item</p></li></ol>
+              <sourcecode>example()</sourcecode>
+            </semx>
+          </td></tr></tbody></table>
+        </fmt-provision></requirement></clause></sections>
+      </metanorma>
+    XML
+    cell = word_parts(xml).fetch("document").at("//tc")
+    expect(word_text(cell)).to match(/Start code.*List item.*example\(\)/)
+  end
+
+  def presentation(type)
+    <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+        <bibdata>
+          <title language="en">Sample title</title>
+          <docidentifier type="ogc-internal">12-345</docidentifier>
+          <ext><doctype>#{type}</doctype></ext>
+        </bibdata>
+        <preface>
+          <clause type="keywords" id="kw"><fmt-title>Keywords</fmt-title>
+            <p>Sample keywords</p>
+            <clause id="sub"><fmt-title>Details</fmt-title></clause>
+          </clause>
+        </preface>
+        <sections>
+          <clause id="second" displayorder="2"><fmt-title>Second</fmt-title></clause>
+          <clause id="first" displayorder="1"><fmt-title>First</fmt-title></clause>
+        </sections>
+        <annex id="annexA"><fmt-title>Annex A (normative) Details</fmt-title>
+          <variant-title type="toc">Annex A Details</variant-title>
+        </annex>
+      </metanorma>
+    XML
+  end
+
+  it "uses the OGC cover, running lines and facing A4 pages" do
+    parts = word_parts(presentation("standard"))
+    word = parts.fetch("document")
+    expect(paragraphs(word, "Title")).to eq(["Sample title"])
+    expect(paragraphs(word, "CoverMetadata").join).to include("12-345")
+    expect(paragraphs(word, "Heading1")).to eq(%w[Keywords First Second])
+    expect(paragraphs(word, "Heading2")).to eq(["Details"])
+    anchor = word.at("//p[pPr/pStyle/@val='TOC2']/hyperlink/@anchor").text
+    expect(word.at("//p[.//t='Details']/bookmarkStart[@name='#{anchor}']"))
+      .not_to be_nil
+    expect(paragraphs(word, "TOC1").join).to include("Annex A Details")
+    expect(word.xpath("//pgSz/@w").map(&:text)).to eq(%w[11906 11906 11906])
+    expect(word.xpath("//pgMar/@top").map(&:text)).to eq(%w[794 794 794])
+    expect(parts.fetch("settings").at("//evenAndOddHeaders")).not_to be_nil
+    expect(word.xpath("//pgMar/@left").map(&:text)).to eq(%w[1077 1077 1077])
+    expect(word.xpath("//pgNumType/@fmt").first.text).to eq("lowerRoman")
+    expect(word.at("//body/sectPr/pgNumType/@start").text).to eq("1")
+    expect(parts.values.map { |part| part.xpath("//hdr//t").text }.join)
+      .to include("Open Geospatial Consortium 12-345")
+    expect(parts.values.map { |part| part.xpath("//ftr//instrText").text }.join)
+      .to include("PAGE")
+    expect(parts.fetch("styles").at("//style[@styleId='Normal']//sz/@val").text)
+      .to eq("21")
+  end
+
+  it "uses the white-paper cover, margins and typography" do
+    parts = word_parts(presentation("white-paper"))
+    word = parts.fetch("document")
+    styles = parts.fetch("styles")
+    expect(word.at("//drawing")).not_to be_nil
+    expect(word.xpath("//pgSz/@w").map(&:text)).to eq(%w[12240 12240 12240])
+    expect(paragraphs(word, "Title")).to eq(["Sample title"])
+    expect(word.xpath("//pgMar/@left").map(&:text)).to eq(%w[1440 1440 1440])
+    expect(styles.at("//style[@styleId='Normal']//rFonts/@ascii").text)
+      .to eq("Roboto")
+    expect(styles.at("//style[@styleId='Heading1']//rFonts/@ascii").text)
+      .to eq("Lato")
+    expect(styles.at("//style[@styleId='SourceCode']//rFonts/@ascii").text)
+      .to eq("Courier Prime")
+    %w[Header Footer Title].each do |id|
+      expect(styles.at("//style[@styleId='#{id}']//shd/@fill").text)
+        .to eq("003366")
+    end
+    footer = parts.values.filter_map { |part| part.at("//ftr") }.first
+    expect(word_text(footer)).to eq("ogc.orgPage |")
+    expect(footer.at(".//instrText").text.strip).to eq("PAGE")
+  end
+
   it "populates Word ToC" do
-    FileUtils.rm_f "test.doc"
     input = <<~INPUT
               <iso-standard xmlns="http://riboseinc.com/isoxml">
                 <metanorma-extension>
@@ -41,165 +169,58 @@ RSpec.describe IsoDoc::Ogc do
     INPUT
     presxml = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    IsoDoc::Ogc::WordConvert.new({}).convert("test", presxml, false)
-    word = File.read("test.doc")
-      .sub(/^.*<div class="WordSection2">/m, '<div class="WordSection2">')
-      .sub(%r{^.*<p class="zzContents" style="margin-top:0cm">}m,
-           "<div><p class='zzContents' style='margin-top:0cm'>")
-      .gsub(%r{<o:p>&#xA0;</o:p>}, "")
-      .sub(%r{<p class="MsoNormal">\s*<br clear="all" class="section"/>\s*</p>\s*<div class="WordSection3">.*$}m, "")
-      .sub(%r{</span>\s*<p class="MsoNormal">&#xA0;</p>\s*</div>\s*$}, "</div>")
-    expect(strip_guid(word.gsub(/_Toc\d\d+/, "_Toc")))
-      .to be_xml_equivalent_to <<~'OUTPUT'
-        <div class="WordSection2"><div class="license">
-          <div><a name="boilerplate-license-destination" id="boilerplate-license-destination"></a></div>
-
-
-        </div>
-
-        <span lang="EN-US" style="font-size:12.0pt;font-family:&quot;Times New Roman&quot;,serif; mso-fareast-font-family:&quot;Times New Roman&quot;;mso-ansi-language:EN-US;mso-fareast-language: EN-US;mso-bidi-language:AR-SA" xml:lang="EN-US"><br clear="all" style="mso-special-character:line-break;page-break-before:always">
-        </br>
-
-        </span><p class="MsoNormal"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p><div class="TOC"><a name="_" id="_"></a><p class="zzContents">Contents</p><p class="MsoToc1"><span lang="EN-GB" xml:lang="EN-GB"><span style="mso-element:field-begin"></span><span style="mso-spacerun:yes">&#xA0;</span>TOC \o "1-2" \h \z \u <span style="mso-element:field-separator"></span></span>
-        <span class="MsoHyperlink"><span lang="EN-GB" style="mso-no-proof:yes" xml:lang="EN-GB">
-        <a href="#_Toc">1<span class="fmt-clause-delim">.</span> Clause 4<span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-tab-count:1 dotted">. </span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-element:field-begin"></span></span>
-        <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"> PAGEREF _Toc \h </span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-separator"></span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">1</span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-end"></span></span></a></span></span></p>
-
-        <p class="MsoToc2"><span class="MsoHyperlink"><span lang="EN-GB" style="mso-no-proof:yes" xml:lang="EN-GB">
-        <a href="#_Toc">1.1<span class="fmt-clause-delim">.</span> Introduction to this<span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-tab-count:1 dotted">. </span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-element:field-begin"></span></span>
-        <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"> PAGEREF _Toc \h </span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-separator"></span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">1</span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-end"></span></span></a></span></span></p>
-
-        <p class="MsoToc2"><span class="MsoHyperlink"><span lang="EN-GB" style="mso-no-proof:yes" xml:lang="EN-GB">
-        <a href="#_Toc">1.2<span class="fmt-clause-delim">.</span> Clause 4.2<span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-tab-count:1 dotted">. </span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-element:field-begin"></span></span>
-        <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"> PAGEREF _Toc \h </span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-separator"></span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">1</span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-end"></span></span></a></span></span></p>
-
-        <p class="MsoToc1"><span lang="EN-GB" xml:lang="EN-GB"><span style="mso-element:field-end"></span></span><span lang="EN-GB" xml:lang="EN-GB"><o:p class="MsoNormal">&#xA0;</o:p></span></p>
-        <p class="TOCTitle">List of Tables</p><p class="MsoToc1"><span lang="EN-GB" xml:lang="EN-GB"><span style="mso-element:field-begin"></span><span style="mso-spacerun:yes">&#xA0;</span>TOC
-        \h \z \t "TableTitle,1,tabletitle,1" <span style="mso-element:field-separator"></span></span>
-        <span class="MsoHyperlink"><span lang="EN-GB" style="mso-no-proof:yes" xml:lang="EN-GB">
-        <a href="#_Toc">Table 1&#xA0;&#x2014; First table<span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-tab-count:1 dotted">. </span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-element:field-begin"></span></span>
-        <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"> PAGEREF _Toc \h </span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-separator"></span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">1</span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-end"></span></span></a></span></span></p>
-
-        <p class="MsoToc1"><span lang="EN-GB" xml:lang="EN-GB"><span style="mso-element:field-end"></span></span><span lang="EN-GB" xml:lang="EN-GB"><o:p class="MsoNormal">&#xA0;</o:p></span></p>
-        <p class="TOCTitle">List of Figures</p><p class="MsoToc1"><span lang="EN-GB" xml:lang="EN-GB"><span style="mso-element:field-begin"></span><span style="mso-spacerun:yes">&#xA0;</span>TOC
-        \h \z \t "FigureTitle,1,figuretitle,1" <span style="mso-element:field-separator"></span></span>
-        <span class="MsoHyperlink"><span lang="EN-GB" style="mso-no-proof:yes" xml:lang="EN-GB">
-        <a href="#_Toc">Figure 1&#xA0;&#x2014; First figure<span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-tab-count:1 dotted">. </span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-element:field-begin"></span></span>
-        <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"> PAGEREF _Toc \h </span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-separator"></span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">1</span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-end"></span></span></a></span></span></p>
-
-        <p class="MsoToc1"><span lang="EN-GB" xml:lang="EN-GB"><span style="mso-element:field-end"></span></span><span lang="EN-GB" xml:lang="EN-GB"><o:p class="MsoNormal">&#xA0;</o:p></span></p>
-        <p class="TOCTitle">List of Recommendations</p><p class="MsoToc1"><span lang="EN-GB" xml:lang="EN-GB"><span style="mso-element:field-begin"></span><span style="mso-spacerun:yes">&#xA0;</span>TOC \h \z \t "RecommendationTitle,1,RecommendationTestTitle,1,recommendationtitle,1,recommendationtesttitle,1"
-        <span style="mso-element:field-separator"></span></span>
-        <span class="MsoHyperlink"><span lang="EN-GB" style="mso-no-proof:yes" xml:lang="EN-GB">
-        <a href="#_Toc">Recommendation 1<span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-tab-count:1 dotted">. </span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-element:field-begin"></span></span>
-        <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"> PAGEREF _Toc \h </span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-separator"></span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">1</span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-end"></span></span></a></span></span></p>
-
-        <p class="MsoToc1"><span class="MsoHyperlink"><span lang="EN-GB" style="mso-no-proof:yes" xml:lang="EN-GB">
-        <a href="#_Toc">Abstract test 1<span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-tab-count:1 dotted">. </span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-element:field-begin"></span></span>
-        <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"> PAGEREF _Toc \h </span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-separator"></span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">1</span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-end"></span></span></a></span></span></p>
-
-        <p class="MsoToc1"><span class="MsoHyperlink"><span lang="EN-GB" style="mso-no-proof:yes" xml:lang="EN-GB">
-        <a href="#_Toc">Abstract test 2<span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-tab-count:1 dotted">. </span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">
-        <span style="mso-element:field-begin"></span></span>
-        <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"> PAGEREF _Toc \h </span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-separator"></span></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB">1</span>
-          <span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"></span><span lang="EN-GB" class="MsoTocTextSpan" xml:lang="EN-GB"><span style="mso-element:field-end"></span></span></a></span></span></p>
-
-        <p class="MsoToc1"><span lang="EN-GB" xml:lang="EN-GB"><span style="mso-element:field-end"></span></span><span lang="EN-GB" xml:lang="EN-GB"><o:p class="MsoNormal">&#xA0;</o:p></span></p>
-        </div><p class="MsoNormal">&#xA0;</p></div>
-    
-      OUTPUT
+    word = word_parts(presxml).fetch("document")
+    links = word.xpath("//hyperlink[starts-with(@anchor,'_Toc') or .//instrText]")
+    labels = links.map { |link| word_text(link).delete_suffix("1") }
+    expect(labels).to include("1. Clause 4", "1.1. Introduction to this",
+                              "1.2. Clause 4.2", "Table 1 — First table",
+                              "Figure 1 — First figure", "Recommendation 1",
+                              "Abstract test 1", "Abstract test 2")
+    expect(labels.index("Recommendation 1")).to be < labels.index("Abstract test 1")
+    targets = links.map { |link| link["anchor"] }
+    expect(word.xpath("//bookmarkStart/@name").map(&:text)).to include(*targets)
+    expect(word.xpath("//tbl").size).to eq(4)
   end
 
   it "processes boilerplate" do
-    FileUtils.rm_f "test.doc"
-    IsoDoc::Ogc::WordConvert
-      .new({ wordcoverpage: "lib/isodoc/ogc/html/word_ogc_titlepage.html" })
-      .convert("test", <<~INPUT, false)
-            <ogc-standard xmlns="https://standards.opengeospatial.org/document">
-            <preface/>
-            <boilerplate>
-            <copyright-statement>
-            <clause>
-            <fmt-title id="_">Copyright notice</fmt-title>
-            <p>A</p>
-            </clause>
-            <clause>
-            <fmt-title id="_">Note</fmt-title>
-            <p>B</p>
-            </clause>
-            </copyright-statement>
-            <license-statement>
-            <clause>
-            <fmt-title id="_">License Agreement</fmt-title>
-            <p>C</p>
-            </clause>
-            </license-statement>
-            </boilerplate>
-            <sections>
-            <terms id="_terms_and_definitions" obligation="normative"><fmt-title id="_">Terms and definitions</fmt-title><p id="_bf202ad0-7300-4cca-80ae-87ef7008f0fd">For the purposes of this document,
-            the following terms and definitions apply.</p>
-        <term id="_bounding_volume">
-        <preferred>Bounding Volume</preferred>
-        <definition><p id="_5e741d88-63d0-45f2-966b-b6f9fb0a5cdb">A closed volume completely containing the union of a set of geometric objects.</p></definition>
-        </term>
-        </terms>
-        </sections>
-        </ogc-standard>
-      INPUT
-    output = <<~OUTPUT
-      <div class='boilerplate-copyright'>
-          <div><p class="TitlePageSubhead">Copyright notice</p>
-          <p align="center" class="MsoNormal">A</p>
-          </div>
-          <div><p class="TitlePageSubhead">Note</p>
-          <p class="MsoNormal">B</p>
-          </div>
-          </div>
-    OUTPUT
-
-    word = Nokogiri::HTML(File.read("test.doc"))
-    word = word.at("//div[@class = 'boilerplate-copyright']")
-    expect(word.to_xhtml)
-      .to be_html4_equivalent_to output
-    output = <<~OUTPUT
-      <div class='boilerplate-license'>
-          <div><p class="TitlePageSubhead">License Agreement</p>
-          <p class="license">C</p></div></div>
-    OUTPUT
-    word = Nokogiri::HTML(File.read("test.doc"))
-    word = word.at("//div[@class = 'boilerplate-license']")
-    expect(word.to_xhtml)
-      .to be_html4_equivalent_to output
+    input = <<~INPUT
+          <ogc-standard xmlns="https://standards.opengeospatial.org/document">
+          <preface/>
+          <boilerplate>
+          <copyright-statement>
+          <clause>
+          <fmt-title id="_">Copyright notice</fmt-title>
+          <p>A</p>
+          </clause>
+          <clause>
+          <fmt-title id="_">Note</fmt-title>
+          <p>B</p>
+          </clause>
+          </copyright-statement>
+          <license-statement>
+          <clause>
+          <fmt-title id="_">License Agreement</fmt-title>
+          <p>C</p>
+          </clause>
+          </license-statement>
+          </boilerplate>
+          <sections>
+          <terms id="_terms_and_definitions" obligation="normative"><fmt-title id="_">Terms and definitions</fmt-title><p id="_bf202ad0-7300-4cca-80ae-87ef7008f0fd">For the purposes of this document,
+          the following terms and definitions apply.</p>
+      <term id="_bounding_volume">
+      <preferred>Bounding Volume</preferred>
+      <definition><p id="_5e741d88-63d0-45f2-966b-b6f9fb0a5cdb">A closed volume completely containing the union of a set of geometric objects.</p></definition>
+      </term>
+      </terms>
+      </sections>
+      </ogc-standard>
+    INPUT
+    word = word_parts(input).fetch("document")
+    expect(paragraphs(word, "BoilerplateHeading"))
+      .to eq(["Copyright notice", "Note", "License Agreement"])
+    expect(word_text(word)).to include("Copyright noticeANoteBLicense AgreementC")
+    expect(word.at("//p[.//t='A']/pPr/jc/@val").text).to eq("center")
+    expect(paragraphs(word, "license")).to eq(["C"])
   end
 
   it "processes modspec permissions" do
@@ -230,57 +251,18 @@ RSpec.describe IsoDoc::Ogc do
       </table>
       </foreword></preface></ogc-standard>
     OUTPUT
-    doc = <<~OUTPUT
-      <table class="MsoISOTable" style="mso-table-anchor-horizontal:column;mso-table-overlap:never;border-spacing:0;border-width:1px;" width="100%">
-         <a name="A1" id="A1"></a>
-         <thead>
-           <tr style="mso-yfti-firstrow:yes;display:table-header-group;">
-             <th colspan="2" style="font-weight:bold;border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:avoid;">
-              <p class="RecommendationTitle" style="page-break-after:avoid">Permission 1</p>
-             </th>
-           </tr>
-         </thead>
-         <tbody>
-           <tr>
-             <td colspan="2" style="border-top:solid windowtext 1.5pt;mso-border-top-alt:solid windowtext 1.5pt;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">
-               <tt>/ogc/recommendation/wfs/2</tt>
-             </td>
-           </tr>
-           <tr>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">Subject</td>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">user</td>
-           </tr>
-           <tr>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">Dependency</td>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">/ss/584/2015/level/1</td>
-           </tr>
-           <tr>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">Dependency</td>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">RFC 2616 (HTTP/1.1)</td>
-           </tr>
-           <tr>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">Control-class</td>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">Technical</td>
-           </tr>
-           <tr>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">Priority</td>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">P0</td>
-           </tr>
-           <tr>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">Family</td>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.0pt;mso-border-bottom-alt:solid windowtext 1.0pt;page-break-after:avoid;">System and Communications Protection</td>
-           </tr>
-           <tr>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:auto;">Family</td>
-             <td style="border-top:none;mso-border-top-alt:none;border-bottom:solid windowtext 1.5pt;mso-border-bottom-alt:solid windowtext 1.5pt;page-break-after:auto;">System and Communications Protocols</td>
-           </tr>
-         </tbody>
-       </table>
-    OUTPUT
-    IsoDoc::Ogc::WordConvert.new({}).convert("test", presxml, false)
-    expect(File.read("test.doc")
-      .gsub(%r{^.*<table}m, "<table")
-      .gsub(%r{</table>.*$}m, "</table>"))
-      .to be_html4_equivalent_to doc
+    word = word_parts(presxml).fetch("document")
+    table = word.at("//tbl")
+    rows = table.xpath("./tr")
+    expect(rows.map { |row| row.xpath("tc").map { |cell| word_text(cell) } })
+      .to eq([["Permission 1"], ["/ogc/recommendation/wfs/2"],
+              %w[Subject user], ["Dependency", "/ss/584/2015/level/1"],
+              ["Dependency", "RFC 2616 (HTTP/1.1)"], %w[Control-class Technical],
+              %w[Priority P0], ["Family", "System and Communications Protection"],
+              ["Family", "System and Communications Protocols"]])
+    expect(table.xpath(".//gridSpan/@val").map(&:text)).to eq(%w[2 2])
+    expect(rows.first.at(".//shd/@fill").text).to eq("A5A5A5")
+    expect(rows[2].at(".//shd/@fill").text).to eq("C9C9C9")
+    expect(table.at(".//bookmarkStart/@name").text).to eq("A1")
   end
 end

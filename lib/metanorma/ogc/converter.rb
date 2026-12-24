@@ -86,7 +86,7 @@ module Metanorma
         html_converter(node).convert("#{@filename}.presentation.xml", nil,
                                      false, "#{@filename}.html")
         doc_converter(node).convert("#{@filename}.presentation.xml", nil,
-                                    false, "#{@filename}.doc")
+                                    false, "#{@filename}.docx")
         pdf_converter(node)&.convert("#{@filename}.presentation.xml", nil,
                                      false, "#{@filename}.pdf")
       end
@@ -172,8 +172,8 @@ module Metanorma
         IsoDoc::Ogc::PdfConvert.new(pdf_extract_attributes(node))
       end
 
-      def doc_converter(node)
-        IsoDoc::Ogc::WordConvert.new(doc_extract_attributes(node))
+      def doc_converter(_node)
+        IsoDoc::Ogc::Docx::Converter.new
       end
 
       # preempt subdoctype warning

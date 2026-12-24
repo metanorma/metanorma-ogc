@@ -15,7 +15,7 @@ RSpec.describe Metanorma::Ogc::Processor do
 
   it "registers output formats against metanorma" do
     output = <<~OUTPUT
-      [[:doc, "doc"], [:docx, "docx"], [:html, "html"], [:pdf, "pdf"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
+      [[:doc, "docx"], [:docx, "docx"], [:html, "html"], [:pdf, "pdf"], [:presentation, "presentation.xml"], [:rxl, "rxl"], [:xml, "xml"]]
     OUTPUT
 
     expect(processor.output_formats.sort.to_s).to eq output.strip
@@ -26,35 +26,25 @@ RSpec.describe Metanorma::Ogc::Processor do
   end
 
   describe "Word output" do
-    let(:isodoc_node) { "<metanorma/>" }
-    let(:converter) { instance_spy(IsoDoc::Ogc::WordConvert) }
-
-    before do
-      stub_const("Metanorma::Docx", Module.new) unless defined?(Metanorma::Docx)
-      allow(Metanorma::Docx).to receive(:convert)
-      allow(IsoDoc::Ogc::WordConvert).to receive(:new).and_return(converter)
-    end
-
-    it "routes :docx to Metanorma::Docx" do
-      processor.output(isodoc_node, "in.xml", "out.docx", :docx)
-      expect(Metanorma::Docx).to have_received(:convert)
-        .with(isodoc_node, "out.docx")
-    end
-
-    it "does not instantiate the legacy converter for :docx" do
-      processor.output(isodoc_node, "in.xml", "out.docx", :docx)
-      expect(IsoDoc::Ogc::WordConvert).not_to have_received(:new)
-    end
-
-    it "keeps :doc on the legacy converter" do
-      processor.output(isodoc_node, "in.xml", "out.doc", :doc)
-      expect(converter).to have_received(:convert)
-        .with("in.xml", isodoc_node, nil, "out.doc")
-    end
-
-    it "does not route :doc to Metanorma::Docx" do
-      processor.output(isodoc_node, "in.xml", "out.doc", :doc)
-      expect(Metanorma::Docx).not_to have_received(:convert)
+    %i[doc docx].each do |format|
+      it "writes an OGC DOCX for :#{format}" do
+        Dir.mktmpdir do |dir|
+          path = File.join(dir, "out")
+          xml = <<~XML
+            <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+              <bibdata><title language="en">Document title</title></bibdata>
+              <sections><clause><p>Sample text</p></clause></sections>
+            </metanorma>
+          XML
+          processor.output(xml, "in.xml", "#{path}.#{format}", format)
+          expect(File.exist?("#{path}.doc")).to be false
+          Zip::File.open("#{path}.docx") do |zip|
+            expect(zip.read("word/document.xml")).to include("Sample text",
+                                                             "Document title")
+            expect(zip.read("word/styles.xml")).to include("EB Garamond")
+          end
+        end
+      end
     end
   end
 

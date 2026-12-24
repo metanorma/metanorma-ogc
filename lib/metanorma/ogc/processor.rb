@@ -1,5 +1,5 @@
 require "metanorma/processor"
-require "metanorma/docx"
+require "isodoc/ogc/docx/converter"
 
 module Metanorma
   module Ogc
@@ -14,7 +14,7 @@ module Metanorma
       def output_formats
         super.merge(
           html: "html",
-          doc: "doc",
+          doc: "docx",
           docx: "docx",
           pdf: "pdf",
         )
@@ -47,18 +47,9 @@ module Metanorma
         options_preprocess(options)
         case format
         when :html
-          fonts = { body: options[:bodyfont], header: options[:headerfont],
-                    monospace: options[:monospacefont] }.compact
-          Metanorma::Core::Isodoc.create(
-            :ogc, presxml: false, html_engine: :document,
-                  lang: options[:language] || "en",
-                  script: options[:script] || "Latn",
-                  fonts: fonts.empty? ? nil : fonts
-          ).convert(inname, isodoc_node, nil, outname)
-        when :doc then IsoDoc::Ogc::WordConvert.new(options)
+          html_converter(options).convert(inname, isodoc_node, nil, outname)
+        when :doc, :docx then IsoDoc::Ogc::Docx::Converter.new
           .convert(inname, isodoc_node, nil, outname)
-        when :docx
-          Metanorma::Docx.convert(isodoc_node || inname, outname)
         when :pdf then IsoDoc::Ogc::PdfConvert.new(options)
           .convert(inname, isodoc_node, nil, outname)
         when :presentation then IsoDoc::Ogc::PresentationXMLConvert.new(options)
@@ -66,6 +57,19 @@ module Metanorma
         else
           super
         end
+      end
+
+      private
+
+      def html_converter(options)
+        fonts = { body: options[:bodyfont], header: options[:headerfont],
+                  monospace: options[:monospacefont] }.compact
+        Metanorma::Core::Isodoc.create(
+          :ogc, presxml: false, html_engine: :document,
+                lang: options[:language] || "en",
+                script: options[:script] || "Latn",
+                fonts: fonts.empty? ? nil : fonts
+        )
       end
     end
   end

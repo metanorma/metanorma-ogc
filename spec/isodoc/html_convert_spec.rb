@@ -1,6 +1,8 @@
 require "spec_helper"
+require_relative "docx_helper"
 
 RSpec.describe IsoDoc::Ogc do
+  include DocxHelper
 
   it "processes admonitions" do
     input = <<~INPUT
@@ -423,46 +425,12 @@ RSpec.describe IsoDoc::Ogc do
           </iso-standard>
     INPUT
 
-    doc = <<~OUTPUT
-      <body lang='EN-US' link='blue' vlink='#954F72'>
-           <div class='WordSection1'>
-             <p>&#160;</p>
-           </div>
-           <p class="section-break">
-             <br clear='all' class='section'/>
-           </p>
-           <div class='WordSection2'>
-             <p class="page-break">
-               <br clear='all' style='mso-special-character:line-break;page-break-before:always'/>
-             </p>
-                 <div class="TOC" id="_">
-            <p class="zzContents">Contents</p>
-          </div>
-          <p class="page-break">
-            <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-          </p>
-             <div id='A'>
-               <h1 class='ForewordTitle'>Preface</h1>
-               <p id='_'>
-                 Amen
-                  <span class="fmt-hi">highlight</span>
-                  <span class="random">not highlight</span>
-                  Amen
-               </p>
-             </div>
-             <p>&#160;</p>
-           </div>
-           <p class="section-break">
-             <br clear='all' class='section'/>
-           </p>
-           <div class='WordSection3'>
-           </div>
-         </body>
-    OUTPUT
-    expect(IsoDoc::Ogc::WordConvert.new({})
-      .convert("test", presxml, true)
-      .gsub(%r{^.*<body}m, "<body").gsub(%r{</body>.*}m, "</body>"))
-      .to be_html4_equivalent_to doc
+    parts = word_parts(presxml)
+    marked = parts.fetch("document").xpath("//r[rPr/rStyle/@val='fmt-hi']")
+    expect(marked.map { |run| word_text(run) }).to eq(["highlight"])
+    expect(parts.fetch("styles").at("//style[@styleId='fmt-hi']/rPr/highlight")["val"])
+      .to eq("yellow")
+    expect(word_text(marked.first.parent)).to eq("Amen highlight not highlight Amen")
   end
 
   it "processes notes" do
@@ -575,30 +543,14 @@ RSpec.describe IsoDoc::Ogc do
           </sections>
        </iso-standard>
     OUTPUT
-    word = <<~OUTPUT
-      <body lang="EN-US" link="blue" vlink="#954F72"><div class="WordSection1"><p> </p></div><p class="section-break"><br clear="all" class="section"/></p><div class="WordSection2"><p class="page-break"><br clear="all" style="mso-special-character:line-break;page-break-before:always"/></p>
-          <div class="TOC" id="_">
-      <p class="zzContents">Contents</p>
-      </div>
-      <p class="page-break">
-       <br clear="all" style="mso-special-character:line-break;page-break-before:always"/>
-      </p>
-        <div id="A"><h1 class="ForewordTitle">I<span class="fmt-clause-delim">.</span><span style="mso-tab-count:1">  </span>Preface</h1><div id="B" class="Note"><p class="Note"><span class="note_label">NOTE:<span style="mso-tab-count:1">  </span></span>Hello</p></div></div><p> </p></div><p class="section-break"><br clear="all" class="section"/></p><div class="WordSection3"><div id="C"><h1>
-          1<span class="fmt-clause-delim">.</span><span style="mso-tab-count:1">  </span>
-          Clause
-        </h1><div id="D" class="Note"><p class="Note"><span class="note_label">NOTE:<span style="mso-tab-count:1">  </span></span>Hello</p></div></div></div></body>
-    OUTPUT
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    expect(strip_guid(
-                              IsoDoc::Ogc::WordConvert.new({}).convert("test", pres_output, true)
-                              .gsub(%r{^.*<body}m, "<body")
-                       .gsub(%r{</body>.*}m, "</body>"),
-                            )).to be_html4_equivalent_to word
+    word = word_parts(pres_output).fetch("document")
+    expect(paragraphs(word, "Note")).to eq(["NOTE:Hello", "NOTE:Hello"])
   end
 
   it "processes unordered lists" do
