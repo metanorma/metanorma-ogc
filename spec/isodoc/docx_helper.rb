@@ -4,37 +4,39 @@ require "zip"
 require "tmpdir"
 
 module DocxHelper
-  # Core owns layout and content rendering. Check both the XML handed to
-  # core and every Word part, including styles, relationships and media.
-  def word_document(xml, format = :docx)
+  def word_parts(xml, format = :docx)
+    word_package(xml, format) { |zip| read_parts(zip) }
+  end
+
+  def word_package(xml, format = :docx, &block)
     Dir.mktmpdir do |dir|
-      reference = File.join(dir, "core.docx")
-      output = File.join(dir, "ogc.docx")
-      Metanorma::Docx.convert(xml.dup, reference)
-      render_word(xml, output, format)
-      parts = word_parts(output)
-      expect(parts).to eq(word_parts(reference))
-      Nokogiri::XML(parts.fetch("word/document.xml"), &:strict)
-        .remove_namespaces!
+      path = File.join(dir, "test.docx")
+      Metanorma::Ogc::Processor.new.output(xml, "test", path, format)
+      Zip::File.open(path, &block)
     end
   end
 
-  def render_word(xml, output, format)
-    allow(Metanorma::Docx).to receive(:convert).and_call_original
-    Metanorma::Ogc::Processor.new.output(xml.dup, "ogc.xml", output, format)
-    expect(Metanorma::Docx).to have_received(:convert).with(xml, output).once
+  def document_targets(zip)
+    rels = Nokogiri::XML(zip.read("word/_rels/document.xml.rels"), &:strict)
+    rels.root.element_children.to_h { |r| [r["Id"], "word/#{r['Target']}"] }
   end
 
-  def word_parts(path)
-    Zip::File.open(path) do |zip|
-      zip.glob("word/**/*").to_h do |entry|
-        content = zip.read(entry.name)
-        # Uniword generates new paragraph and revision IDs on each run.
-        if entry.name.end_with?(".xml")
-          content = content.gsub(/ (?:w14:paraId|w:rsidR)="[a-f0-9]{8}"/i, "")
-        end
-        [entry.name, content]
+  def running_parts(zip, word)
+    targets = document_targets(zip)
+    word.xpath("//sectPr").map do |section|
+      section.xpath("headerReference|footerReference").to_h do |ref|
+        name = ref.name.delete_suffix("Reference")
+        xml = zip.read(targets.fetch(ref["id"]))
+        [:"#{name}_#{ref['type']}",
+         Nokogiri::XML(xml, &:strict).remove_namespaces!]
       end
+    end
+  end
+
+  def read_parts(zip)
+    zip.glob("word/*.xml").to_h do |entry|
+      document = Nokogiri::XML(zip.read(entry.name), &:strict)
+      [File.basename(entry.name, ".xml"), document.remove_namespaces!]
     end
   end
 

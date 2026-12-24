@@ -17,7 +17,7 @@ RSpec.describe IsoDoc::Ogc do
     expect(described_class.const_defined?(:WordConvert, false)).to be(false)
   end
 
-  it "passes both terms introductions and their lists to core" do
+  it "preserves repeated terms introductions and their lists" do
     input = <<~XML
       <metanorma xmlns="https://www.metanorma.org/ns/standoc">
         <sections><terms id="terms"><fmt-title>Terms</fmt-title>
@@ -28,14 +28,16 @@ RSpec.describe IsoDoc::Ogc do
         </terms></sections>
       </metanorma>
     XML
-    word = word_document(input)
+    word = word_parts(input).fetch("document")
     expect(paragraphs(word, "Heading1")).to eq(["Terms"])
     expect(word.at("//bookmarkStart[@name='terms']")).not_to be_nil
-    expect(word_text(word)).to include("For the purposes of this document,",
-                                       "First definition")
+    expect(paragraphs(word, "BodyText"))
+      .to eq(["For the purposes of this document,"] * 2)
+    expect(paragraphs(word, "ListContinue1"))
+      .to eq(["First definition", "Second definition"])
   end
 
-  it "passes both citation forms to core and retains the linked references" do
+  it "keeps one linked citation when both forms contain the reference" do
     input = <<~XML
       <metanorma xmlns="https://www.metanorma.org/ns/standoc">
         <sections><clause><p>See <eref id="ref" bibitemid="bib"><localityStack>
@@ -47,12 +49,14 @@ RSpec.describe IsoDoc::Ogc do
         </clause></sections>
       </metanorma>
     XML
-    word = word_document(input)
-    expect(word_text(word.at("//hyperlink[@anchor='bib']"))).to eq("OGC")
+    word = word_parts(input).fetch("document")
+    link = word.at("//hyperlink[@anchor='bib']")
+    expect(word_text(link)).to eq("OGC")
+    expect(word_text(link.parent)).to eq("See OGC and ABC.")
     expect(word_text(word.at("//hyperlink[@anchor='abc']"))).to eq("ABC")
   end
 
-  it "passes lists and source code in provision descriptions to core" do
+  it "keeps lists and source code inside provision descriptions" do
     xml = <<~XML
       <metanorma xmlns="https://www.metanorma.org/ns/standoc">
         <sections><clause><requirement><fmt-provision>
@@ -65,8 +69,8 @@ RSpec.describe IsoDoc::Ogc do
         </fmt-provision></requirement></clause></sections>
       </metanorma>
     XML
-    cell = word_document(xml).at("//tc")
-    expect(word_text(cell)).to match(/Start code.*example\(\)/)
+    cell = word_parts(xml).fetch("document").at("//tc")
+    expect(word_text(cell)).to match(/Start code.*List item.*example\(\)/)
   end
 
   it "renders interleaved preface sections once in presentation order" do
@@ -82,7 +86,7 @@ RSpec.describe IsoDoc::Ogc do
         </preface>
       </metanorma>
     XML
-    word = word_document(input)
+    word = word_parts(input).fetch("document")
     expect(paragraphs(word, "Heading1"))
       .to eq(%w[Abstract Keywords Preface Submitters Introduction])
   end
@@ -114,29 +118,156 @@ RSpec.describe IsoDoc::Ogc do
   end
 
   %w[standard white-paper].product(%i[doc docx]).each do |type, format|
-    it "uses core's #{type} layout and styles for :#{format}" do
-      word = word_document(presentation(type), format)
+    it "uses OGC's #{type} layout and styles for :#{format}" do
+      word = word_parts(presentation(type), format).fetch("document")
       expect(paragraphs(word, "Title")).to eq(["Sample title"])
-      expect(paragraphs(word, "Heading1")).to eq(
-        ["Keywords", "First", "Second", "Annex A (normative) Details"],
-      )
+      expect(paragraphs(word, "Heading1")).to eq(%w[Keywords First Second])
       expect(paragraphs(word, "Heading2")).to eq(["Details"])
-      expect(paragraphs(word, "TOC1").join).to include("Annex A (normative) Details")
-      expect(word.at("//body/sectPr/pgSz")).not_to be_nil
-      expect(word.at("//body/sectPr/pgMar")).not_to be_nil
+      expect(paragraphs(word, "TOC1").join).to include("Annex A Details")
+      expect(word_text(word)).to include("Annex A (normative) Details")
+      expect(word.xpath("//sectPr/pgSz").size).to eq(3)
+      expect(word.xpath("//sectPr/pgMar").size).to eq(3)
     end
   end
 
-  it "passes the white-paper publisher and Word logo to core unchanged" do
+  def footer_runs(footer)
+    footer.xpath("//t|//ptab|//instrText").map do |node|
+      node.name == "ptab" ? :tab : node.text.strip
+    end
+  end
+
+  def check_footer(footer, expected, bold: false)
+    expect(footer_runs(footer)).to eq(expected)
+    expect(footer.xpath("//fldChar/@fldCharType").map(&:text))
+      .to eq(%w[begin separate end])
+    check_page_format(footer, bold)
+  end
+
+  def check_page_format(footer, bold)
+    expect(footer.xpath("//r[instrText]/rPr/b").any?).to eq(bold)
+    expect(footer.xpath("//r[instrText]/rPr/sz")).to be_empty
+  end
+
+  it "links each standard section to its facing headers and PAGE footers" do
+    copyright = "© Open Geospatial Consortium 2025 – All rights reserved"
+    word_package(presentation("standard")) do |zip|
+      parts = read_parts(zip)
+      word = parts.fetch("document")
+      styles = parts.fetch("styles")
+      expect(styles.at("//style[@styleId='Footer']//sz/@val").text).to eq("20")
+      expect(paragraphs(word, "CoverOrganization"))
+        .to eq(["Open Geospatial Consortium"])
+      cover, front, body = running_parts(zip, word)
+      expect(cover).not_to have_key(:footer_default)
+      expect(cover[:header_default].at("//jc/@val").text).to eq("left")
+      headers = %i[header_default header_even]
+      [cover, front, body].each do |section|
+        headers.each do |key|
+          header = section.fetch(key)
+          expect(word_text(header)).to eq("Open Geospatial Consortium 12-345")
+          expect(header.xpath("//rPr/b")).to be_empty
+        end
+        expect(section[:header_even].at("//jc/@val").text).to eq("left")
+        check_footer(section.fetch(:footer_even), ["PAGE", :tab, copyright],
+                     bold: section != front)
+      end
+      [front, body].each do |section|
+        expect(section[:header_default].at("//jc/@val").text).to eq("right")
+        check_footer(section.fetch(:footer_default), [copyright, :tab, "PAGE"],
+                     bold: section == body)
+      end
+    end
+  end
+
+  it "links all white-paper sections to the navy band and numbered footer" do
+    word_package(presentation("white-paper")) do |zip|
+      word = read_parts(zip).fetch("document")
+      expect(word.xpath("//sectPr/pgNumType/@start").map(&:text))
+        .to eq(%w[1 1 1])
+      expect(word.xpath("//sectPr/pgNumType/@fmt").map(&:text))
+        .to eq(%w[decimal decimal decimal])
+      running_parts(zip, word).each do |section|
+        expect(section.keys).to contain_exactly(:header_default, :footer_default)
+        expect(section[:header_default].at("//pStyle/@val").text).to eq("Header")
+        footer = section.fetch(:footer_default)
+        expect(footer.at("//pStyle/@val").text).to eq("Footer")
+        check_footer(footer, ["ogc.org", :tab, "Page |", "PAGE"])
+      end
+    end
+  end
+
+  it "embeds the selected Word logo centered on the white-paper title page" do
     xml = presentation("white-paper").sub("</bibdata>", <<~XML)
       <contributor><role type="publisher"/><organization>
         <abbreviation>OGC</abbreviation>
         <logo type="word"><image src="/old/build/logo.2021.png"/></logo>
       </organization></contributor></bibdata>
     XML
-    word = word_document(xml)
+    word_package(xml) do |zip|
+      word = read_parts(zip).fetch("document")
+      logo = word.at("//body/p[not(preceding-sibling::p/pPr/sectPr)]//drawing")
+      expect(paragraphs(word, "Title")).to eq(["Sample title"])
+      expect(word_text(word)).to include("Sample keywords")
+      target = document_targets(zip).fetch(logo.at(".//blip")["embed"])
+      asset = File.expand_path("../../lib/isodoc/ogc/html/logo.2021.png", __dir__)
+      expect(zip.read(target) == File.binread(asset)).to be(true)
+      expect(logo.at_xpath("preceding::p[pPr/pStyle/@val='CoverMetadata']"))
+        .not_to be_nil
+      expect(logo.at_xpath("ancestor::p/pPr/jc/@val").text).to eq("center")
+      expect(logo.at_xpath("ancestor::p/pPr/spacing/@before").text).to eq("567")
+      expect(logo.at(".//blipFill/srcRect/@b").text).to eq("15366")
+      expect(logo.at(".//extent")["cx"]).to eq("2070735")
+      expect(logo.at(".//extent")["cy"]).to eq("895350")
+    end
+  end
+
+  it "uses the OGC cover, running lines and facing A4 pages" do
+    parts = word_parts(presentation("standard"))
+    word = parts.fetch("document")
     expect(paragraphs(word, "Title")).to eq(["Sample title"])
-    expect(word_text(word)).to include("Sample keywords")
+    expect(paragraphs(word, "CoverMetadata").join).to include("12-345")
+    expect(paragraphs(word, "Heading1")).to eq(%w[Keywords First Second])
+    expect(paragraphs(word, "Heading2")).to eq(["Details"])
+    anchor = word.at("//p[pPr/pStyle/@val='TOC2']/hyperlink/@anchor").text
+    expect(word.at("//p[.//t='Details']/bookmarkStart[@name='#{anchor}']"))
+      .not_to be_nil
+    expect(paragraphs(word, "TOC1").join).to include("Annex A Details")
+    expect(word.xpath("//pgSz/@w").map(&:text)).to eq(%w[11906 11906 11906])
+    expect(word.xpath("//pgMar/@top").map(&:text)).to eq(%w[794 794 794])
+    expect(parts.fetch("settings").at("//evenAndOddHeaders")).not_to be_nil
+    expect(word.xpath("//pgMar/@left").map(&:text)).to eq(%w[1077 1077 1077])
+    expect(word.xpath("//pgNumType/@fmt").first.text).to eq("lowerRoman")
+    expect(word.at("//body/sectPr/pgNumType/@start").text).to eq("1")
+    expect(parts.values.map { |part| part.xpath("//hdr//t").text }.join)
+      .to include("Open Geospatial Consortium 12-345")
+    expect(parts.values.map { |part| part.xpath("//ftr//instrText").text }.join)
+      .to include("PAGE")
+    expect(parts.fetch("styles").at("//style[@styleId='Normal']//sz/@val").text)
+      .to eq("21")
+  end
+
+  it "uses the white-paper cover, margins and typography" do
+    parts = word_parts(presentation("white-paper"))
+    word = parts.fetch("document")
+    styles = parts.fetch("styles")
+    expect(word.at("//drawing")).not_to be_nil
+    expect(word.xpath("//pgSz/@w").map(&:text)).to eq(%w[12240 12240 12240])
+    expect(paragraphs(word, "Title")).to eq(["Sample title"])
+    expect(word.xpath("//pgMar/@left").map(&:text)).to eq(%w[1440 1440 1440])
+    expect(styles.at("//style[@styleId='Normal']//rFonts/@ascii").text)
+      .to eq("Roboto")
+    expect(styles.at("//style[@styleId='Heading1']//rFonts/@ascii").text)
+      .to eq("Lato")
+    expect(styles.at("//style[@styleId='SourceCode']//rFonts/@ascii").text)
+      .to eq("Courier Prime")
+    expect(styles.at("//style[@styleId='Footer']//sz/@val").text).to eq("22")
+    %w[Header Footer Title].each do |id|
+      expect(styles.at("//style[@styleId='#{id}']//shd/@fill").text)
+        .to eq("003366")
+    end
+    footer = parts.values.filter_map { |part| part.at("//ftr") }.first
+    expect(word_text(footer)).to eq("ogc.orgPage |")
+    expect(footer.at(".//instrText").text.strip).to eq("PAGE")
   end
 
   it "populates Word ToC" do
@@ -178,13 +309,15 @@ RSpec.describe IsoDoc::Ogc do
     INPUT
     presxml = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
-    word = word_document(presxml)
+    word = word_parts(presxml).fetch("document")
     links = word.xpath("//hyperlink[starts-with(@anchor,'_Toc') or .//instrText]")
     labels = links.map { |link| word_text(link).delete_suffix("1") }
     expect(labels).to eq(["1. Clause 4", "1.1. Introduction to this",
-                          "1.2. Clause 4.2", "1.2.1. Clause 4.2.1"])
-    expect(paragraphs(word, "Caption"))
-      .to eq(["Figure 1 — First figure", "Table 1 — First table"])
+                          "1.2. Clause 4.2", "1.2.1. Clause 4.2.1",
+                          "Figure 1 — First figure", "Table 1 — First table",
+                          "Recommendation 1", "Abstract test 1", "Abstract test 2"])
+    expect(paragraphs(word, "FigureTitle")).to eq(["Figure 1 — First figure"])
+    expect(paragraphs(word, "TableTitle")).to eq(["Table 1 — First table"])
     expect(word.xpath("//tbl/tr[1]/tc[1]").map { |cell| word_text(cell) })
       .to eq(["Abstract test 1", "Recommendation 1", "Abstract test 2"])
     targets = links.map { |link| link["anchor"] }
@@ -225,12 +358,14 @@ RSpec.describe IsoDoc::Ogc do
       </sections>
       </ogc-standard>
     INPUT
-    word = word_document(input)
+    word = word_parts(input).fetch("document")
     expect(paragraphs(word, "BoilerplateHeading"))
       .to eq(["Copyright notice", "Note", "License Agreement"])
     expect(word_text(word)).to include("Copyright noticeANoteBLicense AgreementC")
     expect(word.xpath("//p[.//t='A' or .//t='B' or .//t='C']//t").map(&:text))
       .to eq(%w[A B C])
+    expect(word.at("//p[.//t='A']/pPr/jc/@val").text).to eq("center")
+    expect(paragraphs(word, "license")).to eq(["C"])
   end
 
   it "processes modspec permissions" do
@@ -261,7 +396,7 @@ RSpec.describe IsoDoc::Ogc do
       </table>
       </foreword></preface></ogc-standard>
     OUTPUT
-    word = word_document(presxml)
+    word = word_parts(presxml).fetch("document")
     table = word.at("//tbl")
     rows = table.xpath("./tr")
     expect(rows.map { |row| row.xpath("tc").map { |cell| word_text(cell) } })
@@ -271,6 +406,8 @@ RSpec.describe IsoDoc::Ogc do
               %w[Priority P0], ["Family", "System and Communications Protection"],
               ["Family", "System and Communications Protocols"]])
     expect(table.xpath(".//gridSpan/@val").map(&:text)).to eq(%w[2 2])
-    expect(paragraphs(table, "TableText").first).to eq("Permission 1")
+    expect(rows.first.at(".//shd/@fill").text).to eq("A5A5A5")
+    expect(rows[2].at(".//shd/@fill").text).to eq("C9C9C9")
+    expect(table.at(".//bookmarkStart/@name").text).to eq("A1")
   end
 end

@@ -425,10 +425,14 @@ RSpec.describe IsoDoc::Ogc do
           </iso-standard>
     INPUT
 
-    word = word_document(presxml)
-    expect(paragraphs(word, "BodyText")).to eq(["Amen highlight not highlight Amen"])
-    expect(word.xpath("//r[t='highlight']").size).to eq(1)
-    expect(word.xpath("//r[t='not highlight']").size).to eq(1)
+    parts = word_parts(presxml)
+    expect(parts.fetch("document").xpath("//r[t='highlight']").size).to eq(1)
+    expect(parts.fetch("document").xpath("//r[t='not highlight']").size).to eq(1)
+    marked = parts.fetch("document").xpath("//r[rPr/rStyle/@val='fmt-hi']")
+    expect(marked.map { |run| word_text(run) }).to eq(["highlight"])
+    expect(parts.fetch("styles").at("//style[@styleId='fmt-hi']/rPr/highlight")["val"])
+      .to eq("yellow")
+    expect(word_text(marked.first.parent)).to eq("Amen highlight not highlight Amen")
   end
 
   it "processes notes" do
@@ -547,7 +551,7 @@ RSpec.describe IsoDoc::Ogc do
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    word = word_document(pres_output)
+    word = word_parts(pres_output).fetch("document")
     expect(paragraphs(word, "Note")).to eq(["NOTE:Hello", "NOTE:Hello"])
   end
 

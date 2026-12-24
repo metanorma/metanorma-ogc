@@ -1,6 +1,5 @@
 require "asciidoctor"
 require "metanorma-standoc"
-require "metanorma/docx"
 require "metanorma/plugin/openapi"
 require "fileutils"
 require "date"
@@ -174,20 +173,8 @@ module Metanorma
       end
 
       def doc_converter(_node)
-        if defined?(Metanorma::Docx::Converter)
-          return Metanorma::Docx::Converter.new
-        end
-
-        WordOutput
+        IsoDoc::Ogc::Docx::Converter.new
       end
-
-      # Core 3.6 exposes Docx.convert without the four-argument wrapper.
-      module WordOutput
-        def self.convert(input, file = nil, _debug = nil, output = nil)
-          Processor.new.output(file, input, output, :docx)
-        end
-      end
-      private_constant :WordOutput
 
       # preempt subdoctype warning
       def adoc2xml(text, flavour)

@@ -1,5 +1,5 @@
 require "metanorma/processor"
-require "metanorma/docx"
+require "isodoc/ogc/docx/converter"
 
 module Metanorma
   module Ogc
@@ -50,8 +50,8 @@ module Metanorma
         if %i[doc docx].include?(format)
           return if format == :doc && compiling_docx?(isodoc_node, options)
 
-          return Metanorma::Docx.convert(isodoc_node || inname,
-                                         docx_path(inname, outname))
+          converter = IsoDoc::Ogc::Docx::Converter.new
+          return converter.convert(inname, isodoc_node, nil, outname)
         end
 
         options_preprocess(options)
@@ -75,13 +75,6 @@ module Metanorma
       def compiling_docx?(node, options)
         node.nil? && options[:sourcefilename] && options[:workdir] &&
           options.dig(:output_formats, :docx)
-      end
-
-      def docx_path(input, output)
-        output ||= input.to_s.sub(/(?:\.presentation)?\.xml\z/i, "")
-        return output.to_s if /\.docx\z/i.match?(output.to_s)
-
-        output.to_s.sub(/(?:\.doc)?\z/i, ".docx")
       end
 
       def html_converter(options)

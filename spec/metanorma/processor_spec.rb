@@ -67,23 +67,32 @@ RSpec.describe Metanorma::Ogc::Processor do
     end
 
     it "preserves the exact path of an explicit DOCX destination" do
-      allow(Metanorma::Docx).to receive(:convert)
-      processor.output(sample_xml, "in.xml", "Report.DOCX", :docx)
-      expect(Metanorma::Docx).to have_received(:convert)
-        .with(sample_xml, "Report.DOCX").once
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "Report.DOCX")
+        processor.output(sample_xml, "in.xml", path, :docx)
+        expect(Dir.children(dir)).to contain_exactly("Report.DOCX")
+        Zip::File.open(path) do |zip|
+          expect(zip.read("word/document.xml")).to include("Standalone content")
+        end
+      end
     end
 
-    it "keeps metanorma-iso 3.4.2 supported" do
+    it "requires an ISO version with the DOCX adapter and preface hooks" do
       gem = Gem.loaded_specs.fetch("metanorma-ogc")
       iso = gem.runtime_dependencies.find { |dep| dep.name == "metanorma-iso" }
-      expect(iso.requirement).to be_satisfied_by(Gem::Version.new("3.4.2"))
+      expect(iso.requirement).to be_satisfied_by(Gem::Version.new("3.5.74"))
+      expect(iso.requirement).not_to be_satisfied_by(Gem::Version.new("3.4.2"))
     end
 
-    it "delegates the standalone converter call to core" do
-      allow(Metanorma::Docx).to receive(:convert)
+    it "uses the ISO-based OGC adapter for standalone conversion" do
+      require "isodoc/ogc/docx/adapter"
+
+      expect(IsoDoc::Ogc::Docx::Adapter).to be < IsoDoc::Iso::Docx::Adapter
+      adapter = instance_spy(IsoDoc::Ogc::Docx::Adapter)
+      allow(IsoDoc::Ogc::Docx::Adapter).to receive(:new).and_return(adapter)
       converter = Metanorma::Ogc::Converter.new(:ogc, {}).doc_converter(nil)
       converter.convert("in.presentation.xml", nil, false, "out.docx")
-      expect(Metanorma::Docx).to have_received(:convert)
+      expect(adapter).to have_received(:convert)
         .with("in.presentation.xml", "out.docx").once
     end
 
@@ -109,9 +118,10 @@ RSpec.describe Metanorma::Ogc::Processor do
     end
 
     it "uses one writer when a compile requests both Word formats" do
-      allow(Metanorma::Docx).to receive(:convert).and_call_original
+      converter = IsoDoc::Ogc::Docx::Converter
+      allow(converter).to receive(:new).and_call_original
       compile_word(:doc, :docx) do |path|
-        expect(Metanorma::Docx).to have_received(:convert).once
+        expect(converter).to have_received(:new).once
         expect(File.exist?("#{path}.doc")).to be false
         Zip::File.open("#{path}.docx") do |zip|
           expect(zip.read("word/document.xml")).to include("Requirements")
@@ -121,10 +131,16 @@ RSpec.describe Metanorma::Ogc::Processor do
 
     %i[doc docx].each do |format|
       it "derives the :#{format} output path from the presentation file" do
-        allow(Metanorma::Docx).to receive(:convert)
-        processor.output(nil, "in.presentation.xml", nil, format)
-        expect(Metanorma::Docx).to have_received(:convert)
-          .with("in.presentation.xml", "in.docx").once
+        Dir.mktmpdir do |dir|
+          path = File.join(dir, "in")
+          File.write("#{path}.presentation.xml", sample_xml)
+          processor.output(nil, "#{path}.presentation.xml", nil, format)
+          expect(File.exist?("#{path}.doc")).to be false
+          Zip::File.open("#{path}.docx") do |zip|
+            expect(zip.read("word/document.xml"))
+              .to include("Standalone content")
+          end
+        end
       end
 
       it "compiles :#{format} alone from numbered presentation XML" do
@@ -140,7 +156,7 @@ RSpec.describe Metanorma::Ogc::Processor do
         end
       end
 
-      it "sends white-paper files to core for :#{format}" do
+      it "uses the OGC white-paper layout for :#{format} from a file" do
         Dir.mktmpdir do |dir|
           path = File.join(dir, "paper")
           input = "#{path}.presentation.xml"
@@ -153,19 +169,21 @@ RSpec.describe Metanorma::Ogc::Processor do
               <sections><clause><p>Sample text</p></clause></sections>
             </metanorma>
           XML
-          allow(Metanorma::Docx).to receive(:convert).and_call_original
           processor.output(nil, input, "#{path}.doc", format)
-          expect(Metanorma::Docx).to have_received(:convert)
-            .with(input, "#{path}.docx").once
           expect(File.exist?("#{path}.doc")).to be false
           Zip::File.open("#{path}.docx") do |zip|
             expect(zip.read("word/document.xml")).to include("White paper",
                                                              "Sample text")
+            doc = Nokogiri::XML(zip.read("word/document.xml"))
+            expect(doc.xpath("//w:pgSz/@w:w").map(&:text))
+              .to eq(%w[12240 12240 12240])
+            expect(zip.read("word/styles.xml")).to include("Roboto")
+            expect(zip.read("word/footer1.xml")).to include("ogc.org", "PAGE")
           end
         end
       end
 
-      it "sends in-memory XML to core for :#{format}" do
+      it "uses the OGC standard layout for :#{format} from memory" do
         Dir.mktmpdir do |dir|
           path = File.join(dir, "out")
           xml = <<~XML
@@ -174,14 +192,14 @@ RSpec.describe Metanorma::Ogc::Processor do
               <sections><clause><p>Sample text</p></clause></sections>
             </metanorma>
           XML
-          allow(Metanorma::Docx).to receive(:convert).and_call_original
           processor.output(xml, "in.xml", "#{path}.#{format}", format)
-          expect(Metanorma::Docx).to have_received(:convert)
-            .with(xml, "#{path}.docx").once
           expect(File.exist?("#{path}.doc")).to be false
           Zip::File.open("#{path}.docx") do |zip|
             expect(zip.read("word/document.xml")).to include("Sample text",
                                                              "Document title")
+            expect(zip.read("word/styles.xml")).to include("EB Garamond")
+            expect(zip.read("word/header1.xml"))
+              .to include("Open Geospatial Consortium")
           end
         end
       end

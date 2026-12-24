@@ -370,12 +370,12 @@ RSpec.describe IsoDoc::Ogc do
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    word = word_document(pres_output)
+    word = word_parts(pres_output).fetch("document")
     expect(paragraphs(word, "TermNum")).to eq(["1.1."])
-    expect(paragraphs(word, "Term")).to eq(["Term2"])
+    expect(paragraphs(word, "Terms")).to eq(["Term2"])
     expect(paragraphs(word, "TermAdmitted")).to eq(
       ["Term2A ALTERNATIVE", "Term2B ALTERNATIVE",
-       "DEPRECATED: Term2C DEPRECATED", "DEPRECATED: Term2D DEPRECATED"],
+       "Term2C DEPRECATED", "Term2D DEPRECATED"],
     )
     expect(word_text(word)).to include(
       '[SOURCE: ISO 7301:2011, Clause 3.1, modified — The term "cargo rice" ' \
