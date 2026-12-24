@@ -425,6 +425,25 @@ RSpec.describe IsoDoc::Ogc do
               "HTTP", "Hypertext Transfer Protocol"])
   end
 
+  it "keeps every picture when Ruby frees memory during the conversion" do
+    require "isodoc/ogc/docx/adapter"
+    allow(Uniword::Builder::ImageBuilder)
+      .to receive(:create_run).and_wrap_original do |create, *args, **sizes|
+        GC.start
+        create.call(*args, **sizes)
+      end
+    logo = File.expand_path("../../lib/isodoc/ogc/html/logo.2021.png", __dir__)
+    src = "data:image/png;base64,#{Base64.strict_encode64(File.binread(logo))}"
+    figures = Array.new(8) do |i|
+      "<figure id='f#{i}'><image src='#{src}' width='90' height='40'/></figure>"
+    end
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <sections><clause id="a">#{figures.join}</clause></sections>
+    XML
+    expect(word_text(word)).not_to include("[Image")
+    expect(word.xpath("//drawing").size).to eq(8)
+  end
+
   it "writes the definition lists of any clause in two columns" do
     word = word_parts(ogc_document(<<~XML)).fetch("document")
       <sections><clause id="a"><fmt-title>Acronyms</fmt-title>
@@ -474,10 +493,33 @@ RSpec.describe IsoDoc::Ogc do
     end
   end
 
-  it "takes the size from the picture when one side is auto" do
-    width, height = image_points("width='300' height='auto'")
-    expect(width).to be > 400
-    expect(width.to_f / height).to be_within(0.05).of(1511 / 506.0)
+  it "keeps the shape of a picture when a side is auto" do
+    expect(image_points("width='300' height='auto'")).to eq([225, 75])
+    expect(image_points("width='auto' height='100'")).to eq([223, 75])
+    width, height = image_points("width='auto' height='auto'")
+    expect(width.fdiv(height)).to be_within(0.05).of(1511 / 506.0)
+  end
+
+  it "goes on without a picture file that is missing" do
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <sections><clause id="a"><figure id="b">
+        <image src="missing.png" alt="A map" width="auto" height="auto"/>
+      </figure></clause></sections>
+    XML
+    expect(word_text(word)).to include("A map")
+  end
+
+  it "reads the size of a JPEG picture" do
+    jpeg = ["ffd8ffc0000b08002000400101", "1100ffd9"].join
+    src = "data:image/jpeg;base64,#{Base64.strict_encode64([jpeg].pack('H*'))}"
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <sections><clause id="a"><figure id="b">
+        <image src="#{src}" width="auto" height="auto"/>
+      </figure></clause></sections>
+    XML
+    extent = word.at("//drawing//extent")
+    expect([extent["cx"], extent["cy"]].map { |side| side.to_i / 9525 })
+      .to eq([64, 32])
   end
 
   it "leaves an empty line under a table" do

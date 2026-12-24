@@ -1,10 +1,12 @@
 # frozen_string_literal: true
 
+require "tmpdir"
 require "isodoc/iso/docx"
 require "metanorma/docx"
 require_relative "cover"
 require_relative "layout"
 require_relative "styles"
+require_relative "image_files"
 require_relative "image_sizes"
 require_relative "presentation"
 require_relative "table_widths"
@@ -20,7 +22,10 @@ module IsoDoc
           unless /\.docx\z/i.match?(output)
             output = output.sub(/(?:\.doc)?\z/i, ".docx")
           end
-          super
+          Dir.mktmpdir("ogc-docx") do |directory|
+            @image_files = ImageFiles.new(directory)
+            super(input, output)
+          end
         end
 
         def convert_model(*)
@@ -30,7 +35,7 @@ module IsoDoc
         private
 
         def parse_xml(source)
-          @presentation = Presentation.new(source)
+          @presentation = Presentation.new(source, @image_files)
           @cover = @presentation.cover
           @style_mapping = Styles.new(@cover.white_paper?)
           super(@presentation.to_xml)

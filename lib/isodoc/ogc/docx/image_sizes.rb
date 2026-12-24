@@ -1,5 +1,7 @@
 # frozen_string_literal: true
 
+require "vectory"
+
 module IsoDoc
   module Ogc
     module Docx
@@ -24,7 +26,8 @@ module IsoDoc
         def apply(document)
           document.css("image[width], image[height]").each do |image|
             size = [pixels(image["width"]), pixels(image["height"])]
-            size.all? ? resize(image, *size) : natural_size(image)
+            size = fill(size, image["src"]) unless size.all?
+            size ? resize(image, *size) : clear(image)
           end
         end
 
@@ -48,9 +51,23 @@ module IsoDoc
           number.to_f * UNITS[unit]
         end
 
-        # With "auto" for one side only, ISO draws the other 10 points long.
-        # Without sizes it takes them from the picture.
-        def natural_size(image)
+        # A side that is "auto" follows the shape of the picture. ISO draws it
+        # 10 points long, or reads the size of the picture from PNG files only.
+        def fill((width, height), path)
+          across, down = real_size(path)
+          return unless across && down
+
+          factor = if width then width / across
+                   else height ? height / down : 1.0
+                   end
+          [across * factor, down * factor]
+        end
+
+        def real_size(path)
+          ImageSize.path(path).size if File.file?(path.to_s)
+        end
+
+        def clear(image)
           image.delete("width")
           image.delete("height")
         end

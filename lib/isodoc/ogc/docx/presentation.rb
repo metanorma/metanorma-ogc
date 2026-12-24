@@ -25,11 +25,12 @@ module IsoDoc
 
         attr_reader :lists, :tests, :cover
 
-        def initialize(source)
+        def initialize(source, image_files)
           xml = source.to_s
           xml = File.read(xml, encoding: "UTF-8") if File.file?(xml)
           @cover = Cover.new(xml)
           @document = Nokogiri::XML(xml, &:huge)
+          image_files.apply(@document)
           prepare
           prune_reference_twins
           @lists = caption_lists
