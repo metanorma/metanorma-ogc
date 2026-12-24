@@ -425,6 +425,18 @@ RSpec.describe IsoDoc::Ogc do
               "HTTP", "Hypertext Transfer Protocol"])
   end
 
+  it "writes the definition lists of any clause in two columns" do
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <sections><clause id="a"><fmt-title>Acronyms</fmt-title>
+        <dl id="d"><dt>ESA</dt><dd><p>European Space Agency</p></dd></dl>
+        <ul id="u"><li id="l"><p>Item</p>
+          <dl id="n"><dt>URI</dt><dd><p>Identifier</p></dd></dl></li></ul>
+      </clause></sections>
+    XML
+    expect(word.xpath("//tc").map { |cell| word_text(cell) })
+      .to eq(["ESA", "European Space Agency", "URI", "Identifier"])
+  end
+
   it "puts a term's number and first name on one line" do
     word = word_parts(ogc_document(<<~XML)).fetch("document")
       <sections><terms id="t"><fmt-title>Terms</fmt-title>

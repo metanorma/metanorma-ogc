@@ -159,12 +159,19 @@ module IsoDoc
         end
       end
 
-      # Abbreviated terms are a table without lines. Its first column is as
-      # wide as the terms need, not half of the page.
+      # A definition list is a table without lines, unless it is the key of a
+      # formula or figure. Its first column is as wide as the terms need, not
+      # half of the page.
       class DefinitionList < IsoDoc::Iso::Docx::Renderers::DefinitionListRenderer
         private
 
+        def render_general(list, doc)
+          render_symbol_table(list, doc)
+        end
+
         def render_symbol_table(list, doc)
+          return if Array(list.dt).empty?
+
           super
           total = @context.text_width
           first = term_width(list).clamp(total / 10, total * 2 / 5)
