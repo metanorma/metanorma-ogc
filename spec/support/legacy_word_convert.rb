@@ -1,17 +1,16 @@
-require_relative "base_convert"
-require_relative "init"
-require "fileutils"
-require "isodoc"
-require_relative "metadata"
+# frozen_string_literal: true
+
+# Reference renderer for the legacy-to-DOCX sample comparison only.
+# The gem excludes spec/ and does not depend on the legacy Word stack.
+require "isodoc/ogc"
+
+return unless defined?(IsoDoc::WordConvert)
 
 module IsoDoc
   module Ogc
-    # A {Converter} implementation that generates Word output, and a document
-    # schema encapsulation of the document for validation
-
     class WordConvert < IsoDoc::WordConvert
       def initialize(options)
-        @libdir = File.dirname(__FILE__)
+        @libdir = File.expand_path("../../lib/isodoc/ogc", __dir__)
         super
       end
 
@@ -72,21 +71,17 @@ module IsoDoc
         super
       end
 
+      SORT_KEYS = {
+        "requirements class" => "01", "recommendations class" => "02",
+        "permissions class" => "03", "requirement" => "04",
+        "recommendation" => "05", "permission" => "06",
+        "conformance class" => "07", "abstract test" => "08",
+        "requirements test" => "09", "recommendations test" => "10",
+        "permissions test" => "11"
+      }.freeze
+
       def recommmendation_sort_key1(type)
-        case type.downcase
-        when "requirements class" then "01"
-        when "recommendations class" then "02"
-        when "permissions class" then "03"
-        when "requirement" then "04"
-        when "recommendation" then "05"
-        when "permission" then "06"
-        when "conformance class" then "07"
-        when "abstract test" then "08"
-        when "requirements test" then "09"
-        when "recommendations test" then "10"
-        when "permissions test" then "11"
-        else "z"
-        end
+        SORT_KEYS.fetch(type.downcase, "z")
       end
 
       def make_body2(body, docxml)
@@ -142,7 +137,8 @@ module IsoDoc
         end
       end
 
-      def toWord(result, filename, dir, header)
+      # Match the legacy IsoDoc::WordFunction::Postprocess callback.
+      def toWord(result, filename, dir, header) # rubocop:disable Naming/MethodName
         Html2Doc.new(
           filename: filename, imagedir: @localdir,
           stylesheet: @wordstylesheet&.path,

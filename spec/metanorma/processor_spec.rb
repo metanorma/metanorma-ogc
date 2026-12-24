@@ -27,6 +27,30 @@ RSpec.describe Metanorma::Ogc::Processor do
 
   describe "Word output" do
     %i[doc docx].each do |format|
+      it "preserves the OGC white-paper layout for :#{format} from a file" do
+        Dir.mktmpdir do |dir|
+          path = File.join(dir, "paper")
+          input = "#{path}.presentation.xml"
+          File.write(input, <<~XML)
+            <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+              <bibdata>
+                <title language="en">White paper</title>
+                <ext><doctype>white-paper</doctype></ext>
+              </bibdata>
+              <sections><clause><p>Sample text</p></clause></sections>
+            </metanorma>
+          XML
+          processor.output(nil, input, "#{path}.doc", format)
+          expect(File.exist?("#{path}.doc")).to be false
+          Zip::File.open("#{path}.docx") do |zip|
+            doc = Nokogiri::XML(zip.read("word/document.xml"))
+            expect(doc.xpath("//w:pgSz/@w:w").map(&:text))
+              .to eq(%w[12240 12240 12240])
+            expect(zip.read("word/styles.xml")).to include("Roboto")
+          end
+        end
+      end
+
       it "writes an OGC DOCX for :#{format}" do
         Dir.mktmpdir do |dir|
           path = File.join(dir, "out")

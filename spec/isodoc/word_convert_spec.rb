@@ -4,6 +4,19 @@ require_relative "docx_helper"
 RSpec.describe IsoDoc::Ogc do
   include DocxHelper
 
+  it "does not ship a loadable legacy Word subclass" do
+    expect(described_class.const_defined?(:WordConvert, false)).to be(false)
+    shipped = Gem.loaded_specs.fetch("metanorma-ogc").files
+    expect(shipped.grep(/word_convert\.rb\z/)).to be_empty
+    expect { require "isodoc/ogc/word_convert" }.to raise_error(LoadError)
+  end
+
+  it "can load the comparison support after core removes WordConvert" do
+    hide_const("IsoDoc::WordConvert")
+    load File.expand_path("../support/legacy_word_convert.rb", __dir__)
+    expect(described_class.const_defined?(:WordConvert, false)).to be(false)
+  end
+
   it "preserves repeated terms introductions and their lists" do
     input = <<~XML
       <metanorma xmlns="https://www.metanorma.org/ns/standoc">
