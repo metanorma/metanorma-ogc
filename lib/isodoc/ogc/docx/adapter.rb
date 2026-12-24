@@ -101,13 +101,37 @@ module IsoDoc
 
       class Preface < IsoDoc::Iso::Docx::PrefaceRenderer
         def render(preface, doc)
-          ordered_children(preface).each do |type, section|
-            if type == :clause
+          each_section(preface) do |type, section|
+            if type == "clause"
               @walker.dispatch(section, doc)
             else
               render_titled_section(section, doc, :introduction)
             end
           end
+        end
+
+        private
+
+        def each_section(preface)
+          sections = section_queues(preface)
+          Array(preface.element_order).each do |entry|
+            next unless entry.element?
+
+            type = entry.name.to_s
+            section = sections[type]&.shift
+            yield type, section if section && !toc_clause?(section)
+          end
+        end
+
+        # ISO maps <clause> to both clause and content. Use only the typed
+        # clauses so nested headings and their bookmarks render exactly once.
+        def section_queues(preface)
+          {
+            "abstract" => [preface.abstract],
+            "foreword" => Array(preface.foreword).dup,
+            "introduction" => [preface.introduction],
+            "clause" => Array(preface.clause).dup,
+          }
         end
       end
     end

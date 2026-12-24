@@ -70,6 +70,24 @@ RSpec.describe IsoDoc::Ogc do
     expect(word_text(cell)).to match(/Start code.*List item.*example\(\)/)
   end
 
+  it "renders interleaved preface sections once in presentation order" do
+    input = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+        <preface>
+          <clause type="toc" id="toc"><fmt-title>Contents</fmt-title></clause>
+          <abstract id="a"><fmt-title>Abstract</fmt-title></abstract>
+          <clause id="k"><fmt-title>Keywords</fmt-title></clause>
+          <foreword id="f"><fmt-title>Preface</fmt-title></foreword>
+          <clause id="s"><fmt-title>Submitters</fmt-title></clause>
+          <introduction id="i"><fmt-title>Introduction</fmt-title></introduction>
+        </preface>
+      </metanorma>
+    XML
+    word = word_parts(input).fetch("document")
+    expect(paragraphs(word, "Heading1"))
+      .to eq(%w[Abstract Keywords Preface Submitters Introduction])
+  end
+
   def presentation(type)
     <<~XML
       <metanorma xmlns="https://www.metanorma.org/ns/standoc">

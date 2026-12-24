@@ -1,5 +1,6 @@
 require "spec_helper"
 require "fileutils"
+require "metanorma/compile/compile"
 
 RSpec.describe Metanorma::Ogc::Processor do
   registry = Metanorma::Registry.instance
@@ -26,7 +27,53 @@ RSpec.describe Metanorma::Ogc::Processor do
   end
 
   describe "Word output" do
+    def compile_word(*formats)
+      Dir.mktmpdir do |dir|
+        path = File.join(dir, "sample")
+        File.write("#{path}.xml", <<~XML)
+          <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+            <bibdata><title language="en">OGC sample</title></bibdata>
+            <sections><clause id="A"><title>Requirements</title>
+              <recommendation id="B" model="ogc">
+                <identifier>/ogc/recommendation/wfs/2</identifier>
+              </recommendation>
+            </clause></sections>
+          </metanorma>
+        XML
+        compiler = Metanorma::Compile.new
+        compiler.compile("#{path}.xml", type: :ogc, extension_keys: formats,
+                                        install_fonts: false)
+        expect(compiler.errors).to be_empty
+        yield path
+      end
+    end
+
+    it "uses one writer when a compile requests both Word formats" do
+      converter = IsoDoc::Ogc::Docx::Converter
+      allow(converter).to receive(:new).and_call_original
+      compile_word(:doc, :docx) do |path|
+        expect(converter).to have_received(:new).once
+        expect(File.exist?("#{path}.doc")).to be false
+        Zip::File.open("#{path}.docx") do |zip|
+          expect(zip.read("word/document.xml")).to include("Requirements")
+        end
+      end
+    end
+
     %i[doc docx].each do |format|
+      it "compiles :#{format} alone from numbered presentation XML" do
+        compile_word(format) do |path|
+          expect(File.exist?("#{path}.presentation.xml")).to be true
+          Zip::File.open("#{path}.docx") do |zip|
+            word = Nokogiri::XML(zip.read("word/document.xml"))
+            heading = word.xpath("//w:p[w:pPr/w:pStyle/@w:val='Heading1']//w:t")
+            expect(heading.text).to match(/1\.\s*Requirements/)
+            expect(word.xpath("//w:tbl//w:t").text)
+              .to include("Recommendation 1")
+          end
+        end
+      end
+
       it "preserves the OGC white-paper layout for :#{format} from a file" do
         Dir.mktmpdir do |dir|
           path = File.join(dir, "paper")

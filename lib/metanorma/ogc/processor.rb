@@ -20,6 +20,9 @@ module Metanorma
         )
       end
 
+      def use_presentation_xml(ext)
+        ext == :docx || super
+      end
 
       def fonts_manifest
         {
@@ -44,12 +47,19 @@ module Metanorma
       end
 
       def output(isodoc_node, inname, outname, format, options={})
+        if %i[doc docx].include?(format)
+          # Compile passes only the formats selected for this build. Both
+          # aliases target the same file, so let :docx own it when selected.
+          return if format == :doc && options.dig(:output_formats, :docx)
+
+          converter = IsoDoc::Ogc::Docx::Converter.new
+          return converter.convert(inname, isodoc_node, nil, outname)
+        end
+
         options_preprocess(options)
         case format
         when :html
           html_converter(options).convert(inname, isodoc_node, nil, outname)
-        when :doc, :docx then IsoDoc::Ogc::Docx::Converter.new
-          .convert(inname, isodoc_node, nil, outname)
         when :pdf then IsoDoc::Ogc::PdfConvert.new(options)
           .convert(inname, isodoc_node, nil, outname)
         when :presentation then IsoDoc::Ogc::PresentationXMLConvert.new(options)
