@@ -1,4 +1,5 @@
 require "isodoc"
+require_relative "base_convert"
 require_relative "metadata"
 require_relative "xref"
 require_relative "i18n"
@@ -11,7 +12,7 @@ module IsoDoc
       end
 
       def xref_init(lang, script, _klass, labels, options)
-        html = WordConvert.new(language: lang, script: script)
+        html = XrefHost.new(language: lang, script: script)
         @xrefs = Xref.new(lang, script, html, labels, options)
       end
 
@@ -36,6 +37,11 @@ module IsoDoc
           "xmlns:organization[xmlns:name != 'Open Geospatial Consortium' and " \
           "(not(xmlns:abbreviation) or xmlns:abbreviation != 'OGC')]/xmlns:name"
       end
+    end
+
+    class XrefHost < IsoDoc::Convert
+      include BaseConvert
+      include Init
     end
   end
 end

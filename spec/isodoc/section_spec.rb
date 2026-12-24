@@ -1,6 +1,9 @@
 require "spec_helper"
+require_relative "docx_helper"
 
 RSpec.describe IsoDoc::Ogc do
+  include DocxHelper
+
   it "orders terms in normal documents" do
     input = <<~"INPUT"
       <ogc-standard xmlns="#{Metanorma::Ogc::DOCUMENT_NAMESPACE}">
@@ -361,52 +364,22 @@ RSpec.describe IsoDoc::Ogc do
        </ogc-standard>
     INPUT
 
-    doc = <<~OUTPUT
-      <body>
-          <div class="WordSection3">
-             <div>
-                <a name="H" id="H"></a>
-                <h1>1<span class="fmt-clause-delim">.</span><span style="mso-tab-count:1">  </span>Terms, Definitions, Symbols and Abbreviated Terms</h1>
-                <p class="TermNum" style="text-align:left;"><a name="J" id="J"></a>1.1<span class="fmt-clause-delim">.</span>  <b>Term2</b></p>
-                <p class="AltTerms" style="text-align:left;">
-                   Term2A#{' '}
-                   <span class="AdmittedLabel">ALTERNATIVE</span>
-                </p>
-                <p class="AltTerms" style="text-align:left;">
-                   Term2B#{' '}
-                   <span class="AdmittedLabel">ALTERNATIVE</span>
-                </p>
-                <p class="DeprecatedTerms" style="text-align:left;">
-                   Term2C#{' '}
-                   <span class="DeprecatedLabel">DEPRECATED</span>
-                </p>
-                <p class="DeprecatedTerms" style="text-align:left;">
-                   Term2D#{' '}
-                   <span class="DeprecatedLabel">DEPRECATED</span>
-                </p>
-                <p class="MsoNormal">
-                   [
-                   <b>SOURCE:</b>
-                   ISO 7301:2011, Clause 3.1, modified — The term "cargo rice" is shown as deprecated, and Note 1 to entry is not included here]
-                </p>
-             </div>
-          </div>
-          <div style="mso-element:footnote-list"></div>
-       </body>
-    OUTPUT
     pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
-    IsoDoc::Ogc::WordConvert.new({ filename: "test" })
-      .convert("test", pres_output, false)
-    expect(File.read("test.doc")
-      .gsub(%r{^.*<div class="WordSection3">}m,
-            "<body><div class='WordSection3'>")
-      .gsub(%r{</body>.*}m, "</body>"))
-      .to be_html4_equivalent_to doc
+    word = word_parts(pres_output).fetch("document")
+    expect(paragraphs(word, "TermNum")).to eq(["1.1. Term2"])
+    expect(paragraphs(word, "TermAdmitted")).to eq(
+      ["Term2A ALTERNATIVE", "Term2B ALTERNATIVE",
+       "Term2C DEPRECATED", "Term2D DEPRECATED"],
+    )
+    expect(word_text(word)).to include(
+      '[SOURCE: ISO 7301:2011, Clause 3.1, modified — The term "cargo rice" ' \
+      "is shown as deprecated, and Note 1 to entry is not included here]",
+    )
   end
 
   it "processes section names" do
