@@ -37,6 +37,18 @@ RSpec.describe IsoDoc::Ogc do
       .to eq(["First definition", "Second definition"])
   end
 
+  it "keeps tables in terms sections" do
+    input = <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+        <sections><terms id="terms"><fmt-title>Terms</fmt-title>
+          <table id="symbols"><tbody><tr><td><p>Symbol key</p></td></tr></tbody></table>
+        </terms></sections>
+      </metanorma>
+    XML
+    word = word_parts(input).fetch("document")
+    expect(word.xpath("//tbl//tc//t").map(&:text)).to eq(["Symbol key"])
+  end
+
   it "keeps one linked citation when both forms contain the reference" do
     input = <<~XML
       <metanorma xmlns="https://www.metanorma.org/ns/standoc">

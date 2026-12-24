@@ -77,10 +77,12 @@ RSpec.describe Metanorma::Ogc::Processor do
       end
     end
 
-    it "requires an ISO version with the DOCX adapter and preface hooks" do
+    it "supports ISO releases that preserve all blocks in terms sections" do
       gem = Gem.loaded_specs.fetch("metanorma-ogc")
       iso = gem.runtime_dependencies.find { |dep| dep.name == "metanorma-iso" }
+      expect(iso.requirement).to be_satisfied_by(Gem::Version.new("3.5.73"))
       expect(iso.requirement).to be_satisfied_by(Gem::Version.new("3.5.74"))
+      expect(iso.requirement).not_to be_satisfied_by(Gem::Version.new("3.5.72"))
       expect(iso.requirement).not_to be_satisfied_by(Gem::Version.new("3.4.2"))
     end
 
