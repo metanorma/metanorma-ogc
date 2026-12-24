@@ -52,7 +52,7 @@ module IsoDoc
         end
 
         def visit_root(model, doc)
-          layout = Layout.new(@resolver, @header_footer_renderer, @cover)
+          layout = Layout.new(@resolver, @cover)
           @context.text_width = layout.text_width(:body)
           render_cover(model, doc)
           layout.insert_cover_section(doc)
@@ -67,8 +67,9 @@ module IsoDoc
             @comment_renderer.render(model.annotation_container,
                                      doc)
           end
-          @cover.render(doc)
-          if model.boilerplate
+          @cover.render(doc) do
+            next unless model.boilerplate
+
             new_renderer(Metanorma::Docx::BoilerplateRenderer)
               .render(model.boilerplate, doc)
           end

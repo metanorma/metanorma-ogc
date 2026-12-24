@@ -64,7 +64,7 @@ module IsoDoc
             "CoverMetadata" => { "align" => "right", "size" => 10 },
             "zzCover" => { "size" => 10 },
             "Header" => { "size" => 10 },
-            "Footer" => { "size" => 10 },
+            "Footer" => { "size" => @white_paper ? 11 : 10 },
             "Tablebody" => { "size" => 10, "spacing_before" => 60,
                              "spacing_after" => 60 },
             "Tablehead" => { "based_on" => "Tablebody", "bold" => true },

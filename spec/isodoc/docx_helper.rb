@@ -5,10 +5,31 @@ require "tmpdir"
 
 module DocxHelper
   def word_parts(xml)
+    word_package(xml) { |zip| read_parts(zip) }
+  end
+
+  def word_package(xml, &block)
     Dir.mktmpdir do |dir|
       path = File.join(dir, "test.docx")
       IsoDoc::Ogc::Docx::Converter.new.convert("test", xml, false, path)
-      Zip::File.open(path) { |zip| read_parts(zip) }
+      Zip::File.open(path, &block)
+    end
+  end
+
+  def document_targets(zip)
+    rels = Nokogiri::XML(zip.read("word/_rels/document.xml.rels"), &:strict)
+    rels.root.element_children.to_h { |r| [r["Id"], "word/#{r['Target']}"] }
+  end
+
+  def running_parts(zip, word)
+    targets = document_targets(zip)
+    word.xpath("//sectPr").map do |section|
+      section.xpath("headerReference|footerReference").to_h do |ref|
+        name = ref.name.delete_suffix("Reference")
+        xml = zip.read(targets.fetch(ref["id"]))
+        [:"#{name}_#{ref['type']}",
+         Nokogiri::XML(xml, &:strict).remove_namespaces!]
+      end
     end
   end
 

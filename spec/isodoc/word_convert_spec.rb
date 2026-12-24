@@ -94,6 +94,7 @@ RSpec.describe IsoDoc::Ogc do
         <bibdata>
           <title language="en">Sample title</title>
           <docidentifier type="ogc-internal">12-345</docidentifier>
+          <copyright><from>2025</from></copyright>
           <ext><doctype>#{type}</doctype></ext>
         </bibdata>
         <preface>
@@ -111,6 +112,95 @@ RSpec.describe IsoDoc::Ogc do
         </annex>
       </metanorma>
     XML
+  end
+
+  def footer_runs(footer)
+    footer.xpath("//t|//ptab|//instrText").map do |node|
+      node.name == "ptab" ? :tab : node.text.strip
+    end
+  end
+
+  def check_footer(footer, expected, bold: false)
+    expect(footer_runs(footer)).to eq(expected)
+    expect(footer.xpath("//fldChar/@fldCharType").map(&:text))
+      .to eq(%w[begin separate end])
+    check_page_format(footer, bold)
+  end
+
+  def check_page_format(footer, bold)
+    expect(footer.xpath("//r[instrText]/rPr/b").any?).to eq(bold)
+    expect(footer.xpath("//r[instrText]/rPr/sz")).to be_empty
+  end
+
+  it "links each standard section to its facing headers and PAGE footers" do
+    copyright = "© Open Geospatial Consortium 2025 – All rights reserved"
+    word_package(presentation("standard")) do |zip|
+      parts = read_parts(zip)
+      word = parts.fetch("document")
+      styles = parts.fetch("styles")
+      expect(styles.at("//style[@styleId='Footer']//sz/@val").text).to eq("20")
+      expect(paragraphs(word, "CoverOrganization"))
+        .to eq(["Open Geospatial Consortium"])
+      cover, front, body = running_parts(zip, word)
+      expect(cover).not_to have_key(:footer_default)
+      expect(cover[:header_default].at("//jc/@val").text).to eq("left")
+      headers = %i[header_default header_even]
+      [cover, front, body].each do |section|
+        headers.each do |key|
+          header = section.fetch(key)
+          expect(word_text(header)).to eq("Open Geospatial Consortium 12-345")
+          expect(header.xpath("//rPr/b")).to be_empty
+        end
+        expect(section[:header_even].at("//jc/@val").text).to eq("left")
+        check_footer(section.fetch(:footer_even), ["PAGE", :tab, copyright],
+                     bold: section != front)
+      end
+      [front, body].each do |section|
+        expect(section[:header_default].at("//jc/@val").text).to eq("right")
+        check_footer(section.fetch(:footer_default), [copyright, :tab, "PAGE"],
+                     bold: section == body)
+      end
+    end
+  end
+
+  it "links all white-paper sections to the navy band and numbered footer" do
+    word_package(presentation("white-paper")) do |zip|
+      word = read_parts(zip).fetch("document")
+      expect(word.xpath("//sectPr/pgNumType/@start").map(&:text))
+        .to eq(%w[1 1 1])
+      expect(word.xpath("//sectPr/pgNumType/@fmt").map(&:text))
+        .to eq(%w[decimal decimal decimal])
+      running_parts(zip, word).each do |section|
+        expect(section.keys).to contain_exactly(:header_default, :footer_default)
+        expect(section[:header_default].at("//pStyle/@val").text).to eq("Header")
+        footer = section.fetch(:footer_default)
+        expect(footer.at("//pStyle/@val").text).to eq("Footer")
+        check_footer(footer, ["ogc.org", :tab, "Page |", "PAGE"])
+      end
+    end
+  end
+
+  it "embeds the selected Word logo centered on the white-paper title page" do
+    xml = presentation("white-paper").sub("</bibdata>", <<~XML)
+      <contributor><role type="publisher"/><organization>
+        <abbreviation>OGC</abbreviation>
+        <logo type="word"><image src="/old/build/logo.2021.png"/></logo>
+      </organization></contributor></bibdata>
+    XML
+    word_package(xml) do |zip|
+      word = read_parts(zip).fetch("document")
+      logo = word.at("//body/p[not(preceding-sibling::p/pPr/sectPr)]//drawing")
+      target = document_targets(zip).fetch(logo.at(".//blip")["embed"])
+      asset = File.expand_path("../../lib/isodoc/ogc/html/logo.2021.png", __dir__)
+      expect(zip.read(target) == File.binread(asset)).to be(true)
+      expect(logo.at_xpath("preceding::p[pPr/pStyle/@val='CoverMetadata']"))
+        .not_to be_nil
+      expect(logo.at_xpath("ancestor::p/pPr/jc/@val").text).to eq("center")
+      expect(logo.at_xpath("ancestor::p/pPr/spacing/@before").text).to eq("567")
+      expect(logo.at(".//blipFill/srcRect/@b").text).to eq("15366")
+      expect(logo.at(".//extent")["cx"]).to eq("2070735")
+      expect(logo.at(".//extent")["cy"]).to eq("895350")
+    end
   end
 
   it "uses the OGC cover, running lines and facing A4 pages" do
@@ -152,6 +242,7 @@ RSpec.describe IsoDoc::Ogc do
       .to eq("Lato")
     expect(styles.at("//style[@styleId='SourceCode']//rFonts/@ascii").text)
       .to eq("Courier Prime")
+    expect(styles.at("//style[@styleId='Footer']//sz/@val").text).to eq("22")
     %w[Header Footer Title].each do |id|
       expect(styles.at("//style[@styleId='#{id}']//shd/@fill").text)
         .to eq("003366")
