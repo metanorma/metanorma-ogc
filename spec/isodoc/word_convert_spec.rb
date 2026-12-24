@@ -282,6 +282,250 @@ RSpec.describe IsoDoc::Ogc do
     expect(footer.at(".//instrText").text.strip).to eq("PAGE")
   end
 
+  def ogc_document(body, metadata = "")
+    <<~XML
+      <metanorma xmlns="https://www.metanorma.org/ns/standoc">
+        <metanorma-extension><presentation-metadata>#{metadata}</presentation-metadata></metanorma-extension>
+        #{body}
+      </metanorma>
+    XML
+  end
+
+  def contents_entries(word)
+    word.xpath("//p[starts-with(pPr/pStyle/@val,'TOC') and hyperlink]")
+      .map { |p| [p.at("./pPr/pStyle/@val").text, word_text(p).delete_suffix("1")] }
+  end
+
+  it "leads contents entries to page numbers at the right margin" do
+    { "standard" => "9752", "white-paper" => "9360" }.each do |type, margin|
+      styles = word_parts(presentation(type)).fetch("styles")
+      tabs = styles.xpath("//style[starts-with(@styleId,'TOC')]/pPr/tabs/tab")
+      expect(tabs.size).to eq(9)
+      expect(tabs.map { |tab| [tab["val"], tab["leader"], tab["pos"]] }.uniq)
+        .to eq([["right", "dot", margin]])
+    end
+  end
+
+  it "lists the abstract, preface order and annex clauses in the contents" do
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <preface>
+        <clause type="toc" id="toc"><fmt-title>Contents</fmt-title></clause>
+        <abstract id="a"><fmt-title>Abstract</fmt-title></abstract>
+        <clause id="k"><fmt-title>Keywords</fmt-title></clause>
+        <foreword id="f"><fmt-title>Preface</fmt-title></foreword>
+      </preface>
+      <sections><clause id="s"><fmt-title>Scope</fmt-title></clause></sections>
+      <annex id="x"><title>Tests</title>
+        <fmt-title>Annex A <span class="fmt-obligation">(normative)</span> Tests</fmt-title>
+        <variant-title type="toc"><span class="fmt-caption-label">Annex A</span><span class="fmt-caption-delim"><tab/></span>Tests</variant-title>
+        <clause id="x1"><fmt-title>A.1. Basic</fmt-title></clause>
+      </annex>
+    XML
+    expect(contents_entries(word))
+      .to eq([%w[TOC1 Abstract], %w[TOC1 Keywords], %w[TOC1 Preface],
+              %w[TOC1 Scope], ["TOC1", "Annex A (normative) Tests"],
+              ["TOC2", "A.1. Basic"]])
+    anchors = word.xpath("//hyperlink/@anchor").map(&:text)
+    expect(word.xpath("//bookmarkStart/@name").map(&:text))
+      .to include(*anchors)
+  end
+
+  it "lists as many contents levels as the document asks for" do
+    body = <<~XML
+      <sections><clause id="a"><fmt-title>One</fmt-title>
+        <clause id="b"><fmt-title>Two</fmt-title>
+          <clause id="c"><fmt-title>Three</fmt-title></clause>
+        </clause></clause></sections>
+    XML
+    three = "<doc-toc-heading-levels>3</doc-toc-heading-levels>"
+    { "" => %w[One Two], three => %w[One Two Three] }
+      .each do |metadata, titles|
+      word = word_parts(ogc_document(body, metadata)).fetch("document")
+      expect(contents_entries(word).map(&:last))
+        .to eq(titles)
+      expect(word.xpath("//instrText").first.text)
+        .to include(%(TOC \\o "1-#{titles.size}"))
+    end
+  end
+
+  it "starts the abstract and the preface on a new page" do
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <preface>
+        <abstract id="a"><fmt-title>Abstract</fmt-title></abstract>
+        <clause id="k"><fmt-title>Keywords</fmt-title></clause>
+        <foreword id="f"><fmt-title>Preface</fmt-title></foreword>
+      </preface>
+    XML
+    headings = word.xpath("//p[pPr/pStyle/@val='Heading1']")
+    breaks = headings.to_h do |p|
+      [word_text(p), !p.at_xpath("preceding-sibling::*[1]//br[@type='page']").nil?]
+    end
+    expect(breaks).to eq("Abstract" => true, "Keywords" => false,
+                         "Preface" => true)
+  end
+
+  it "keeps the words of a narrow column whole and the table's width" do
+    long = "Keywords that characterize a process, its inputs, and outputs. " * 3
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <sections><clause id="a"><table id="t"><tbody>
+        <tr><td>Identifier</td><td>#{long}</td><td>#{long}</td></tr>
+      </tbody></table></clause></sections>
+    XML
+    widths = word.xpath("//tblGrid/gridCol/@w").map { |w| w.text.to_i }
+    expect(widths.first).to be >= 230 + ("Identifier".size * 125)
+    expect(widths.sum).to eq(9752)
+    expect(word.xpath("//tc/tcPr/tcW/@w").map { |w| w.text.to_i }).to eq(widths)
+  end
+
+  it "keeps linked words of a narrow column whole" do
+    long = "Heterogeneous 3D models, for example textured terrain. " * 3
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <sections><clause id="a"><table id="t"><tbody><tr>
+        <td><fmt-link target="http://example.com">Composite</fmt-link></td><td>#{long}</td>
+      </tr></tbody></table></clause></sections>
+    XML
+    expect(word.at("//tbl//hyperlink//t").text).to eq("Composite")
+    expect(word.at("//tblGrid/gridCol/@w").text.to_i)
+      .to be >= 230 + ("Composite".size * 125)
+  end
+
+  it "centers the titles of annexes and of requirement tables" do
+    parts = word_parts(ogc_document(<<~XML))
+      <sections><clause id="a"><table id="t" class="modspec">
+        <thead><tr><th colspan="2"><p>Requirement 1</p></th></tr></thead>
+        <tbody><tr><td>Statement</td><td>Text</td></tr></tbody>
+      </table></clause></sections>
+    XML
+    expect(parts.fetch("styles").at("//style[@styleId='ANNEX']/pPr/jc/@val").text)
+      .to eq("center")
+    centered = parts.fetch("document").xpath("//tbl//p[pPr/jc/@val='center']")
+    expect(centered.map { |para| word_text(para) }).to eq(["Requirement 1"])
+  end
+
+  it "keeps a table's title with the table" do
+    styles = word_parts(presentation("standard")).fetch("styles")
+    expect(styles.at("//style[@styleId='TableTitle']/pPr/keepNext"))
+      .not_to be_nil
+  end
+
+  it "gives abbreviated terms a narrow first column" do
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <sections><definitions id="a"><fmt-title>Abbreviated terms</fmt-title>
+        <dl id="d"><dt>GML</dt><dd><p>Geography Markup Language</p></dd>
+          <dt>HTTP</dt><dd><p>Hypertext Transfer Protocol</p></dd></dl>
+      </definitions></sections>
+    XML
+    first, second = word.xpath("//tblGrid/gridCol/@w").map { |w| w.text.to_i }
+    expect(first).to eq(975)
+    expect(first + second).to eq(9752)
+    expect(word.xpath("//tc[1]/tcPr/tcW/@w").map { |w| w.text.to_i }.uniq)
+      .to eq([975])
+    expect(word.xpath("//tc").map { |cell| word_text(cell) })
+      .to eq(["GML", "Geography Markup Language",
+              "HTTP", "Hypertext Transfer Protocol"])
+  end
+
+  it "puts a term's number and first name on one line" do
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <sections><terms id="t"><fmt-title>Terms</fmt-title>
+        <term id="t1"><fmt-name>4.1.</fmt-name>
+          <preferred><expression><name>data set</name></expression></preferred>
+          <preferred><expression><name>dataset</name></expression></preferred>
+          <fmt-preferred><p><strong>data set</strong></p><p>dataset</p></fmt-preferred>
+        </term>
+        <term id="t2"><fmt-name>4.2.</fmt-name>
+          <preferred><expression><name>feature</name></expression></preferred>
+          <fmt-preferred><p><strong>feature</strong></p></fmt-preferred>
+        </term></terms></sections>
+    XML
+    expect(paragraphs(word, "TermNum")).to eq(["4.1. data set", "4.2. feature"])
+    expect(paragraphs(word, "Terms")).to eq(["dataset"])
+  end
+
+  def image_points(attributes, wrapper = "figure")
+    logo = File.expand_path("../../lib/isodoc/ogc/html/logo.2021.png", __dir__)
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <sections><clause id="a"><#{wrapper} id="b">
+        <image src="#{logo}" mimetype="image/png" #{attributes}/>
+      </#{wrapper}></clause></sections>
+    XML
+    extent = word.at("//drawing//extent")
+    [extent["cx"], extent["cy"]].map { |emu| emu.to_i / 12_700 }
+  end
+
+  it "reads image sizes as pixels and fits them on the page" do
+    %w[figure p].each do |wrapper|
+      expect(image_points("width='300' height='100'", wrapper)).to eq([225, 75])
+      expect(image_points("width='72pt' height='1in'", wrapper)).to eq([72, 72])
+      expect(image_points("width='1400' height='140'", wrapper))
+        .to eq([487, 48])
+    end
+  end
+
+  it "takes the size from the picture when one side is auto" do
+    width, height = image_points("width='300' height='auto'")
+    expect(width).to be > 400
+    expect(width.to_f / height).to be_within(0.05).of(1511 / 506.0)
+  end
+
+  it "leaves an empty line under a table" do
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <sections><clause id="a"><table id="t"><tbody><tr><td>A</td></tr></tbody></table>
+        <table id="u"><tbody><tr><td>B</td></tr></tbody></table></clause></sections>
+    XML
+    after = word.xpath("//body/tbl/following-sibling::*[1]")
+    expect(after.map { |node| [node.name, word_text(node)] })
+      .to eq([["p", ""], ["p", ""]])
+  end
+
+  it "marks unordered lists with dashes at every level" do
+    word = word_parts(ogc_document(<<~XML)).fetch("document")
+      <sections><clause id="a"><ul id="l">
+        <li id="l1"><fmt-name><semx element="autonum" source="l1">•</semx></fmt-name><p>One</p>
+          <ul id="m"><li id="m1"><fmt-name>o</fmt-name><p>Two</p></li></ul></li></ul>
+        <ol id="n"><li id="n1"><fmt-name>1.</fmt-name><p>Three</p></li></ol>
+      </clause></sections>
+    XML
+    items = word.xpath("//p[starts-with(pPr/pStyle/@val,'List')]")
+    expect(items.map { |p| word_text(p) }).to eq(["—One", "—Two", "1.Three"])
+  end
+
+  it "ends the cover with the document's details" do
+    word_package(presentation("standard")) do |zip|
+      word = read_parts(zip).fetch("document")
+      cover, front, body = running_parts(zip, word)
+      lines = cover.fetch(:footer_first).xpath("//p").map do |p|
+        p.xpath("./r/*[self::t or self::tab]")
+          .map { |node| node.name == "tab" ? "|" : node.text }.join
+      end
+      expect(lines.first).to eq("Document number:|12-345")
+      expect(lines.map { |line| line[/\A[^|]+/] })
+        .to eq(["Document number:", "Document type:", "Document subtype:",
+                "Document stage:", "Document language:"])
+      expect(word_text(cover.fetch(:header_first)))
+        .to eq("Open Geospatial Consortium 12-345")
+      expect(word.xpath("//sectPr").map { |s| s.xpath("./titlePg").size })
+        .to eq([1, 0, 0])
+      expect([front, body].flat_map(&:keys)).not_to include(:footer_first)
+      expect(paragraphs(word, "zzCover")).to be_empty
+    end
+  end
+
+  it "boxes the legal notice above the license, on standards only" do
+    statements = %w[license legal].map do |name|
+      "<#{name}-statement><clause id='#{name}'><fmt-title>#{name}</fmt-title>" \
+        "<p>#{name} text</p></clause></#{name}-statement>"
+    end
+    xml = "</bibdata><boilerplate>#{statements.join}</boilerplate>"
+    { "standard" => ["legal", "legal text"], "white-paper" => [] }
+      .each do |type, boxed|
+      word = word_parts(presentation(type).sub("</bibdata>", xml))
+        .fetch("document")
+      expect(word.xpath("//p[pPr/pBdr]").map { |p| word_text(p) }).to eq(boxed)
+      expect(word_text(word)).to include("legallegal textlicenselicense text")
+    end
+  end
+
   it "populates Word ToC" do
     input = <<~INPUT
               <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -325,7 +569,7 @@ RSpec.describe IsoDoc::Ogc do
     links = word.xpath("//hyperlink[starts-with(@anchor,'_Toc') or .//instrText]")
     labels = links.map { |link| word_text(link).delete_suffix("1") }
     expect(labels).to eq(["1. Clause 4", "1.1. Introduction to this",
-                          "1.2. Clause 4.2", "1.2.1. Clause 4.2.1",
+                          "1.2. Clause 4.2",
                           "Figure 1 — First figure", "Table 1 — First table",
                           "Recommendation 1", "Abstract test 1", "Abstract test 2"])
     expect(paragraphs(word, "FigureTitle")).to eq(["Figure 1 — First figure"])

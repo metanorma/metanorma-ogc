@@ -136,6 +136,25 @@ RSpec.describe Metanorma::Ogc::Processor do
       end
     end
 
+    it "writes one DOCX at a time when both formats run in parallel" do
+      running = 0
+      most = 0
+      adapter = spy_on_docx_adapter
+      allow(adapter).to receive(:convert) do
+        running += 1
+        most = [most, running].max
+        sleep 0.05
+        running -= 1
+      end
+      %i[doc docx doc docx].map do |format|
+        Thread.new do
+          processor.output(sample_xml, "in.xml", "out.docx", format)
+        end
+      end.each(&:join)
+      expect(adapter).to have_received(:convert).exactly(4).times
+      expect(most).to eq(1)
+    end
+
     %i[doc docx].each do |format|
       it "delegates :#{format} to the OGC DOCX adapter" do
         adapter = spy_on_docx_adapter

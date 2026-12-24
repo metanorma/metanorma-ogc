@@ -11,6 +11,26 @@ module IsoDoc
           part.paragraphs.replace([para])
         end
 
+        # The document's number, type, stage and language stand at the
+        # bottom of the cover, where the Word template has a frame.
+        def render_cover_details(part, details)
+          part.paragraphs.replace(details.map do |label, value|
+            para = styled_paragraph("zzCover")
+            para.properties.tabs = Uniword::Properties::Tabs.new(
+              tab_stops: [Uniword::Properties::TabStop.new(alignment: "left",
+                                                           position: 1980)],
+            )
+            para.runs.push(
+              Uniword::Wordprocessingml::Run.new(text: label),
+              Uniword::Wordprocessingml::Run.new(
+                tab: Uniword::Wordprocessingml::Tab.new,
+              ),
+              Uniword::Wordprocessingml::Run.new(text: value),
+            )
+            para
+          end)
+        end
+
         private
 
         # In header.html only the decimal page fields are bold. All fields
@@ -51,13 +71,20 @@ module IsoDoc
                      header: 709, footer: 284, gutter: 0 }.freeze
         WHITE_PAPER = { top: 1440, right: 1440, bottom: 1440, left: 1440,
                         header: 144, footer: 432, gutter: 0 }.freeze
+        PAGES = { false => [11_906, 16_838], true => [12_240, 15_840] }.freeze
+
+        def self.text_width(white_paper)
+          margins = white_paper ? WHITE_PAPER : STANDARD
+          PAGES.fetch(white_paper).first - margins[:left] - margins[:right]
+        end
 
         def initialize(resolver, cover)
+          @cover = cover
           @white_paper = cover.white_paper?
           lines = @white_paper ? WhitePaperHeaderFooter : StandardHeaderFooter
           super(resolver, lines.new(resolver))
           @margins = @white_paper ? WHITE_PAPER : STANDARD
-          @width, @height = @white_paper ? [12_240, 15_840] : [11_906, 16_838]
+          @width, @height = PAGES.fetch(@white_paper)
           @lines = {
             header_text: "Open Geospatial Consortium #{cover.meta[:docnumber]}",
             copyright_text: "© Open Geospatial Consortium " \
@@ -66,12 +93,15 @@ module IsoDoc
         end
 
         def text_width(_section)
-          @width - @margins[:left] - @margins[:right]
+          self.class.text_width(@white_paper)
         end
 
         def insert_cover_section(doc)
           facing_pages(doc.model) unless @white_paper
           section = build_section
+          unless @white_paper
+            section.title_pg = Uniword::Wordprocessingml::TitlePg.new
+          end
           refs = references(doc, cover: true)
           write_cover_parts(doc, refs)
           add_header_footer_refs(section, refs)
@@ -94,12 +124,16 @@ module IsoDoc
 
         private
 
-        # h1 and eh1 both start at the left margin. The standard cover
-        # defines only ef1, while white papers use f1 on every page.
+        # h1 and eh1 both start at the left margin. The first page of a
+        # standard ends with the cover details, its even pages with ef1.
+        # White papers use f1 on every page.
         def write_cover_parts(doc, refs)
           refs.each do |key, id|
             if key.to_s.start_with?("header")
               write_header_part(doc, id, @lines[:header_text], :cover)
+            elsif key == :footer_first
+              @hf_renderer.render_cover_details(find_part(doc, id)[:content],
+                                                @cover.details)
             else
               parity = key == :footer_even ? :even : :odd
               write_footer_part(doc, id, @lines[:copyright_text], body_scheme,
@@ -115,13 +149,18 @@ module IsoDoc
         end
 
         def references(doc, cover: false)
-          types = @white_paper ? %i[default] : %i[default even]
-          parts = %i[header footer].product(types)
-          parts.delete(%i[footer default]) if cover && !@white_paper
-          parts.to_h do |kind, type|
+          part_types(cover).to_h do |kind, type|
             index = doc.model.header_footer_parts.of_kind(kind).size
             [:"#{kind}_#{type}", blank_cover_part(doc, kind, index).r_id]
           end
+        end
+
+        def part_types(cover)
+          return %i[header footer].product(%i[default]) if @white_paper
+
+          types = cover ? %i[default even first] : %i[default even]
+          parts = %i[header footer].product(types)
+          cover ? parts - [%i[footer default]] : parts
         end
 
         def build_section(**options)

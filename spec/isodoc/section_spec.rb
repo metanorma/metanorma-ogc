@@ -371,8 +371,7 @@ RSpec.describe IsoDoc::Ogc do
     expect(strip_guid(xml.to_xml))
       .to be_xml_equivalent_to presxml
     word = word_parts(pres_output).fetch("document")
-    expect(paragraphs(word, "TermNum")).to eq(["1.1."])
-    expect(paragraphs(word, "Terms")).to eq(["Term2"])
+    expect(paragraphs(word, "TermNum")).to eq(["1.1. Term2"])
     expect(paragraphs(word, "TermAdmitted")).to eq(
       ["Term2A ALTERNATIVE", "Term2B ALTERNATIVE",
        "Term2C DEPRECATED", "Term2D DEPRECATED"],

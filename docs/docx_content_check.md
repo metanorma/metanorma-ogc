@@ -1,5 +1,8 @@
 # DOCX content check on an OGC sample
 
+This records the shared converter only. OGC has since moved to its own adapter,
+`IsoDoc::Ogc::Docx::Adapter`, for metanorma/metanorma#1930.
+
 Result of `script/docx_content_check.rb` (metanorma/metanorma) on one OGC
 sample, compiled with `Metanorma::Compile` to presentation XML and `:docx`
 (the shared `Metanorma::Docx` converter). Follow-up of #2118 / PR #1101.

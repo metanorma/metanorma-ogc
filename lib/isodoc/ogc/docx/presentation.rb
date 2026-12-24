@@ -20,6 +20,9 @@ module IsoDoc
                  "Requirements test", "Recommendations test",
                  "Permissions test"].freeze
 
+        # The Word template marks unordered lists with dashes.
+        DASH = "—"
+
         attr_reader :lists, :tests, :cover
 
         def initialize(source)
@@ -27,8 +30,7 @@ module IsoDoc
           xml = File.read(xml, encoding: "UTF-8") if File.file?(xml)
           @cover = Cover.new(xml)
           @document = Nokogiri::XML(xml, &:huge)
-          prepare_front_matter
-          prepare_provisions
+          prepare
           prune_reference_twins
           @lists = caption_lists
         end
@@ -37,7 +39,64 @@ module IsoDoc
           @document.to_xml(save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
         end
 
+        # How many heading levels the contents of the Word file lists.
+        def contents_levels
+          level = %w[doc-toc-heading-levels toc-heading-levels]
+            .filter_map { |name| @document.at_css(name)&.text }.first.to_i
+          level.positive? ? level : 2
+        end
+
         private
+
+        def prepare
+          prepare_front_matter
+          prepare_provisions
+          prepare_lists
+          prepare_annex_titles
+          prepare_terms
+          ImageSizes.new(Layout.text_width(cover.white_paper?)).apply(@document)
+        end
+
+        def prepare_lists
+          @document.css("ul > li > fmt-name").each do |label|
+            (label.at_css("semx") || label).content = DASH
+          end
+        end
+
+        # The contents list an annex as "Annex A (normative) Title". The title
+        # made for the contents leaves out the obligation.
+        def prepare_annex_titles
+          @document.css("annex").each do |annex|
+            obligation = annex.at_css("> fmt-title .fmt-obligation")
+            label = annex.at_css(
+              "> variant-title[type='toc'] .fmt-caption-label",
+            )
+            label.add_child(" #{obligation.text}") if obligation && label
+          end
+        end
+
+        # A term's number and its first name share a line: "4.1. dataset".
+        def prepare_terms
+          @document.css("term").each do |term|
+            number = term.at_css("> fmt-name")
+            name = term.at_css("> fmt-preferred > p")
+            next unless number && name
+
+            # The model of fmt-name keeps inline formatting in semx only.
+            number.add_child("\u00a0<semx element='preferred'/>")
+            number.last_element_child.children = name.children
+            name.remove
+            drop_empty_names(term)
+          end
+        end
+
+        # ISO would fall back to the names without formatting.
+        def drop_empty_names(term)
+          return if term.at_css("> fmt-preferred > *")
+
+          term.css("> fmt-preferred").remove
+          term.css("> preferred").remove
+        end
 
         # A citation can carry both semantic text and a rendered hyperlink.
         # Keep the latter exactly once, including its inline formatting.
@@ -68,7 +127,15 @@ module IsoDoc
           @document.css(sections).each { |node| node.name = "clause" }
           @document.at_css("copyright-statement > clause:first-child")
             &.css("p:not([class])")&.each { |node| node["align"] = "center" }
+          order_boilerplate
           style_license
+        end
+
+        # The title page has the legal notice above the license agreement.
+        def order_boilerplate
+          license = @document.at_css("boilerplate > license-statement")
+          legal = @document.at_css("boilerplate > legal-statement")
+          license.add_previous_sibling(legal) if license && legal
         end
 
         def style_license

@@ -28,6 +28,7 @@ module IsoDoc
           style_definitions.each_key { |id| styles.remove_style(id) }
           Metanorma::Docx::StyleSheet.new(self).apply(model)
           set_default(styles.style_by_id("Normal"))
+          contents_tabs(styles)
           shade_bands(styles) if @white_paper
           styles.style_by_id("fmt-hi").rPr = Uniword::Wordprocessingml::RunProperties.new(
             highlight: Uniword::Properties::Highlight.new(value: "yellow"),
@@ -39,6 +40,19 @@ module IsoDoc
         def set_default(normal)
           normal.basedOn = nil
           normal.default = true
+        end
+
+        # A dotted line leads to the page number at the right margin.
+        def contents_tabs(styles)
+          stop = Uniword::Properties::TabStop.new(
+            alignment: "right", leader: "dot",
+            position: Layout.text_width(@white_paper)
+          )
+          (1..9).each do |level|
+            format = styles.style_by_id("TOC#{level}").pPr
+            format.tabs = Uniword::Properties::Tabs.new(tab_stops: [stop])
+            format.indentation.right = 500 # Long titles wrap before the number.
+          end
         end
 
         # Use paragraph backgrounds for the navy bands in header_wp.html
@@ -62,21 +76,34 @@ module IsoDoc
             "CoverOrganization" => { "align" => "right", "bold" => true,
                                      "size" => 18 },
             "CoverMetadata" => { "align" => "right", "size" => 10 },
-            "zzCover" => { "size" => 10 },
+            "zzCover" => { "size" => 10, "spacing_after" => 120 },
             "Header" => { "size" => 10 },
             "Footer" => { "size" => @white_paper ? 11 : 10 },
             "Tablebody" => { "size" => 10, "spacing_before" => 60,
                              "spacing_after" => 60 },
             "Tablehead" => { "based_on" => "Tablebody", "bold" => true },
-            "TableTitle" => { "based_on" => "Caption" },
+            "TableTitle" => { "based_on" => "Caption", "keep_next" => true },
             "FigureTitle" => { "name" => "Figure Caption",
                                "based_on" => "Caption" },
             "ANNEX" => { "based_on" => "Heading1", "size" => 12,
-                         "color" => "0E1A85" },
+                         "align" => "center", "color" => "0E1A85" },
             "Terms" => style_definitions.fetch("Term"),
             "Biblio" => style_definitions.fetch("Bibliography"),
           )
+          style_definitions["BoilerplateHeading"]["align"] = "center"
+          define_contents
           define_sizes
+        end
+
+        # MsoToc1 and MsoToc2 of wordstyle.scss: bold, and only the first
+        # level has space above it.
+        def define_contents
+          (1..9).each do |level|
+            style_definitions["TOC#{level}"].merge!(
+              "bold" => true, "indent_left" => 400, "indent_hanging" => 400,
+              "spacing_before" => level == 1 ? 120 : 0, "spacing_after" => 0
+            )
+          end
         end
 
         def white_paper_colors
@@ -84,6 +111,8 @@ module IsoDoc
             "color" => "FFFFFF", "align" => "left", "bold" => false,
           )
           style_definitions["Footer"]["color"] = "E7E6E6"
+          # Leaves room for the logo at the end of the title page.
+          style_definitions["CoverMetadata"]["spacing_after"] = 60
         end
 
         def define_sizes

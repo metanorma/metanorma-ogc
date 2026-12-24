@@ -23,6 +23,15 @@ module IsoDoc
           meta[:doctype] == "White Paper"
         end
 
+        # [label, value] of each line in the frame of the title page, for
+        # example ["Document type:", "OGC® Standard"].
+        def details
+          title_page.css("p.zzCover").map do |node|
+            label, value = text(node).split(":", 2)
+            ["#{label}:", value.to_s.strip]
+          end
+        end
+
         def render(doc)
           render_title(doc)
           yield if block_given? # Boilerplate precedes the white-paper logo.
@@ -32,15 +41,18 @@ module IsoDoc
         private
 
         def render_title(doc)
-          title_page.css("p").each do |node|
-            text = node.text.gsub(/[[:space:]]+/, " ").strip
-            next if text.empty?
+          title_page.css("p:not(.zzCover)").each do |node|
+            next if text(node).empty?
 
             para = Uniword::Builder::ParagraphBuilder.new
             para.style = style(node)
-            para << text
+            para << text(node)
             doc << para
           end
+        end
+
+        def text(node)
+          node.text.gsub(/[[:space:]]+/, " ").strip
         end
 
         def render_logo(doc)
@@ -86,7 +98,6 @@ module IsoDoc
         end
 
         def style(node)
-          return "zzCover" if node["class"] == "zzCover"
           if node["align"] == "right"
             return node.at_css("b") ? "CoverOrganization" : "CoverMetadata"
           end

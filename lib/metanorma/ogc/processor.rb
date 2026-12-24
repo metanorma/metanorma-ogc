@@ -4,6 +4,9 @@ require "isodoc/ogc/docx/converter"
 module Metanorma
   module Ogc
     class Processor < Metanorma::Processor
+      # :doc and :docx name the same file, and the compile runs output
+      # formats in parallel: one DOCX write at a time.
+      DOCX_LOCK = Thread::Mutex.new
 
       def initialize # rubocop:disable Lint/MissingSuper
         @short = :ogc
@@ -51,7 +54,9 @@ module Metanorma
           return if format == :doc && compiling_docx?(isodoc_node, options)
 
           converter = IsoDoc::Ogc::Docx::Converter.new
-          return converter.convert(inname, isodoc_node, nil, outname)
+          return DOCX_LOCK.synchronize do
+            converter.convert(inname, isodoc_node, nil, outname)
+          end
         end
 
         options_preprocess(options)

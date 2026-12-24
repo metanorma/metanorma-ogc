@@ -5,7 +5,9 @@ require "metanorma/docx"
 require_relative "cover"
 require_relative "layout"
 require_relative "styles"
+require_relative "image_sizes"
 require_relative "presentation"
+require_relative "table_widths"
 require_relative "renderers"
 
 module IsoDoc
@@ -38,6 +40,11 @@ module IsoDoc
           doc = Uniword::Builder::DocumentBuilder.new
           @style_mapping.apply(doc.model)
           doc
+        end
+
+        def build_internal_renderers
+          super
+          @definition_list_renderer = new_renderer(DefinitionList)
         end
 
         def build_registry
@@ -73,13 +80,14 @@ module IsoDoc
           @cover.render(doc) do
             next unless model.boilerplate
 
-            new_renderer(Metanorma::Docx::BoilerplateRenderer)
+            new_renderer(Boilerplate, boxed: !@cover.white_paper?)
               .render(model.boilerplate, doc)
           end
         end
 
         def render_front(model, doc)
-          contents = Contents.new(@resolver, @inline_renderer, @context)
+          contents = Contents.new(@resolver, @inline_renderer, @context,
+                                  levels: @presentation.contents_levels)
           contents.render(model, doc)
           contents.render_lists(@presentation.lists, doc)
           new_renderer(Preface).render(model.preface, doc) if model.preface
@@ -104,38 +112,21 @@ module IsoDoc
       end
 
       class Preface < IsoDoc::Iso::Docx::PrefaceRenderer
+        include PrefaceOrder
+
+        # The abstract starts a page after the contents, and OGC's preface,
+        # which is the foreword, always starts one.
         def render(preface, doc)
+          first = true
           each_section(preface) do |type, section|
+            doc.page_break if first || type == "foreword"
+            first = false
             if type == "clause"
               @walker.dispatch(section, doc)
             else
               render_titled_section(section, doc, :introduction)
             end
           end
-        end
-
-        private
-
-        def each_section(preface)
-          sections = section_queues(preface)
-          Array(preface.element_order).each do |entry|
-            next unless entry.element?
-
-            type = entry.name.to_s
-            section = sections[type]&.shift
-            yield type, section if section && !toc_clause?(section)
-          end
-        end
-
-        # ISO maps <clause> to both clause and content. Use only the typed
-        # clauses so nested headings and their bookmarks render exactly once.
-        def section_queues(preface)
-          {
-            "abstract" => [preface.abstract],
-            "foreword" => Array(preface.foreword).dup,
-            "introduction" => [preface.introduction],
-            "clause" => Array(preface.clause).dup,
-          }
         end
       end
     end
