@@ -58,6 +58,7 @@ module Metanorma
                     error: "'%s' is not a permitted subtype of best-practice: reverting to 'general'",
                     severity: 2 },
       }.freeze
+      Ractor.make_shareable(OGC_LOG_MESSAGES)
       # rubocop:enable Naming/VariableNumber
 
       def log_messages
