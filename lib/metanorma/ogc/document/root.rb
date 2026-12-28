@@ -1,12 +1,14 @@
 # frozen_string_literal: true
 
 require "metanorma/standoc"
+require "relaton/ogc"
+
 module Metanorma
   module Ogc::Document
     class Root < Lutaml::Model::Serializable
       include Metanorma::Standoc::Document::RootAttributes
 
-      attribute :bibdata, Metadata::OgcBibliographicItem
+      attribute :bibdata, ::Relaton::Ogc::Bibdata
       attribute :preface,
                 Metanorma::Standoc::Document::Sections::Preface
       attribute :sections,

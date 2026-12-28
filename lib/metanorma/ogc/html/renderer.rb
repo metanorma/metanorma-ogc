@@ -62,7 +62,7 @@ module Metanorma
           end
 
           edition = Array(safe_attr(bibdata, :edition)).first
-          version = edition ? Array(edition.content).map(&:to_s).join.strip : ""
+          version = edition ? edition.content.to_s.strip : ""
           unless version.empty?
             version_spans = cover_label_value_spans([["Version", version]])
             parts << cover_element("div", %( class="coverpage-alt-formats"),
@@ -114,14 +114,16 @@ module Metanorma
           dates = Array(safe_attr(bibdata, :date))
           bands = OGC_DATE_BANDS.map do |type, label|
             value = dates.filter_map do |date|
-              safe_attr(date, :type) == type ? extract_text_value(date.on).to_s : nil
+              next unless safe_attr(date, :type) == type
+
+              extract_text_value(safe_attr(date, :at) || safe_attr(date, :from)).to_s
             end.first
             [label, value.to_s.strip.empty? ? MISSING_VALUE : value]
           end
 
           %w[ogc-external ogc-internal].each do |type|
-            value = Array(safe_attr(bibdata, :doc_identifier))
-                    .filter_map { |di| safe_attr(di, :type) == type ? safe_attr(di, :value).to_s : nil }
+            value = Array(safe_attr(bibdata, :docidentifier))
+                    .filter_map { |di| safe_attr(di, :type) == type ? safe_attr(di, :content).to_s : nil }
                     .join(" ")
             bands << ["#{type == 'ogc-external' ? 'External' : 'Internal'} " \
                       "identifier of this OGC® document", value]
