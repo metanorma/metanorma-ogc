@@ -111,14 +111,11 @@ module Metanorma
         MISSING_VALUE = "XXX"
 
         def ogc_cover_bands(bibdata)
-          dates = Array(safe_attr(bibdata, :date))
+          dates = Array(bibdata.date)
           bands = OGC_DATE_BANDS.map do |type, label|
-            value = dates.filter_map do |date|
-              next unless safe_attr(date, :type) == type
-
-              extract_text_value(safe_attr(date, :at) || safe_attr(date, :from)).to_s
-            end.first
-            [label, value.to_s.strip.empty? ? MISSING_VALUE : value]
+            date = dates.find { |d| d.type == type }
+            value = date ? (date.at || date.from).to_s : ""
+            [label, value.strip.empty? ? MISSING_VALUE : value]
           end
 
           %w[ogc-external ogc-internal].each do |type|

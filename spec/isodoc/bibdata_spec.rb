@@ -137,7 +137,7 @@ RSpec.describe IsoDoc::Ogc do
     input = <<~"INPUT"
       <ogc-standard xmlns="#{Metanorma::Ogc::DOCUMENT_NAMESPACE}">
       <bibdata>
-      <date type="published">2021-12-16</date>
+      <date type="published"><on>2021-12-16</on></date>
       <status>
       <stage>approved</stage>
       </status>
@@ -152,7 +152,7 @@ RSpec.describe IsoDoc::Ogc do
     presxml = <<~OUTPUT
       <ogc-standard xmlns='https://standards.opengeospatial.org/document' type='presentation'>
          <bibdata>
-           <date type="published">2021-12-16</date>
+           <date type="published"><on>2021-12-16</on></date>
            <status>
              <stage language=''>published</stage>
              <stage language='en'>Published</stage>
@@ -177,7 +177,7 @@ RSpec.describe IsoDoc::Ogc do
     input = <<~"INPUT"
       <ogc-standard xmlns="#{Metanorma::Ogc::DOCUMENT_NAMESPACE}">
       <bibdata>
-      <date type="issued">2021-12-15</date>
+      <date type="issued"><on>2021-12-15</on></date>
       <status>
       <stage>approved</stage>
       </status>
@@ -192,7 +192,7 @@ RSpec.describe IsoDoc::Ogc do
     presxml = <<~OUTPUT
       <ogc-standard xmlns='https://standards.opengeospatial.org/document' type='presentation'>
          <bibdata>
-           <date type="issued">2021-12-15</date>
+           <date type="issued"><on>2021-12-15</on></date>
            <status>
              <stage language=''>published</stage>
              <stage language='en'>Published</stage>

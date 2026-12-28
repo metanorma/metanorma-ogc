@@ -2,7 +2,7 @@
 <metanorma xmlns="https://www.metanorma.org/ns/standoc" type="semantic" version="2.9.3" schema-version="v2.1.5" flavor="ogc">
 <bibdata type="standard">
 <title language="en" type="main">Conformance Test Guidelines for OpenGIS Catalog Services Specification for CORBA</title>
-<docidentifier type="ogc-internal" primary="true">00-027</docidentifier><docnumber>00-027</docnumber><date type="2000-05-11"/><contributor><role type="author"/><organization>
+<docidentifier type="ogc-internal" primary="true">00-027</docidentifier><docnumber>00-027</docnumber><date type="published"><on>2000-05-11</on></date><contributor><role type="author"/><organization>
 <name>Geodan Holding bv, the Netherlands</name>
 </organization></contributor><contributor><role type="editor"/><person>
 <name><completename>Laura Diaz</completename></name>
