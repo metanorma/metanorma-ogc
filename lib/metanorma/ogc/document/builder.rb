@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
 require "liquid"
-require "htmlentities"
 require "relaton/render"
 require "metanorma/standoc"
 require "metanorma/document"
@@ -135,7 +134,6 @@ module Metanorma
             end
           end
           add_preface(root)
-          add_loose_bibliography_section(root)
           sort_bibliography(root)
           sort_annexes(root)
           add_boilerplate(root)
@@ -510,36 +508,18 @@ module Metanorma
           end
         end
 
-        # A section title with the cross references the source wrote in it
-        # (a bare <<target>> or <<target,display>>) as xref elements.
+        # A section title as the CoreModel states it. Inline syntax inside
+        # a title is Ceradoc's to resolve; the CoreModel title carries text
+        # only here.
         def title_element(text)
-          value = title_text(text)
+          value = text.to_s
           return nil if value.empty?
 
           title = C::Inline::TitleWithAnnotationElement.new(
             id: "_#{Metanorma::Utils.random_uuid}",
           )
-          title_content(title, value)
+          append(title, "#text", value)
           title
-        end
-
-        def title_content(title, text)
-          text.split(/(<<[^<>]+>>)/).each do |part|
-            next if part.empty?
-
-            match = /\A<<([^,<>]+)(?:,([^<>]+))?>>\z/.match(part)
-            if match
-              xref = C::Inline::XrefElement.new(target: match[1].strip)
-              if match[2] && !match[2].strip.empty?
-                xref.display_text = C::Inline::DisplayTextElement.new(
-                  text: [smart_text(match[2].strip)],
-                )
-              end
-              append(title, "xref", xref)
-            else
-              append(title, "#text", part)
-            end
-          end
         end
 
         # ---- section classification ---------------------------------------
@@ -549,7 +529,7 @@ module Metanorma
         end
 
         def section_title(node)
-          node.title.to_s.gsub(/<[^<>]+>/, "").strip
+          node.title.to_s.strip
         end
 
         # The section type classification title: the authored `heading`
@@ -775,17 +755,12 @@ module Metanorma
         # content children.
         def split_requirement_children(node)
           children = Array(node.children).reject { |c| comment?(c) }
-          metadata = []
-          rest = children
           if children.first.is_a?(CORE::DefinitionList) &&
               metadata_list?(children.first)
-            metadata = definition_list_pairs(children.first)
-            rest = children[1..]
+            [definition_list_pairs(children.first), children[1..]]
           else
-            metadata = [["inherit", inherit_value(node)]] if inherit_value(node)
-            rest = children.reject { |c| inherit_paragraph?(c) }
+            [[], children]
           end
-          [metadata, rest]
         end
 
         def metadata_list?(list)
@@ -800,22 +775,6 @@ module Metanorma
             values = [""] if values.empty?
             values.map { |value| [item.term.to_s.strip, value.to_s.strip] }
           end
-        end
-
-        def inherit_paragraph?(node)
-          node.is_a?(CORE::ParagraphBlock) &&
-            node.content.to_s.strip.start_with?("inherit:")
-        end
-
-        def inherit_value(node)
-          Array(node.children).each do |child|
-            if child.is_a?(CORE::LinkElement)
-              return child.target.to_s
-            end
-          end
-          text = node.content.to_s.strip
-          match = /\Ainherit:\[(.*)\]\z/.match(text)
-          match && match[1]
         end
 
         def add_requirement_metadata(model, key, value)
@@ -869,13 +828,6 @@ module Metanorma
         def add_requirement_content(model, child, path)
           if component_block?(child)
             add_requirement_component(model, child, path)
-          elsif inherit_paragraph?(child)
-            value = inherit_value(child)
-            append(model, "inherit",
-                   B::RequirementInherit.new(text: [value])) if value
-          elsif child.is_a?(CORE::ParagraphBlock) &&
-              child.content.to_s.strip.start_with?("inherit:")
-            nil
           else
             add_description_block(model, child, path)
           end
@@ -1023,7 +975,7 @@ module Metanorma
         end
 
         def symbol_key(term)
-          ::HTMLEntities.new.decode(term.to_s)
+          term.to_s
             .gsub(/[\[\]{}<>()]/, "").gsub(/\s/m, "")
             .gsub(/[[:punct:]]|[_^]/, ":\\0").delete("`")
         end
@@ -1041,7 +993,7 @@ module Metanorma
         def preferred_designation(name)
           T::Designation.new(
             expression: T::TermExpression.new(
-              name: [T::TermNameElement.new(text: [smart_text(name)])],
+              name: [T::TermNameElement.new(text: [name.to_s])],
             ),
           )
         end
@@ -1111,10 +1063,7 @@ module Metanorma
           children = Array(node.children).reject do |c|
             c.is_a?(CORE::TextContent) && c.text.to_s.strip.empty?
           end
-          children.first.is_a?(CORE::CrossReferenceElement) ||
-            (children.first.is_a?(CORE::TextContent) &&
-             children.first.text.to_s.strip.start_with?("<<") &&
-             node.content.to_s.strip.start_with?("<<"))
+          children.first.is_a?(CORE::CrossReferenceElement)
         end
 
         def add_term_source(target, node, path)
@@ -1133,15 +1082,13 @@ module Metanorma
           return nil unless target
 
           citeas = bibitem_citeas(target)
-          return nil if citeas.nil?
-
           origin = ::Metanorma::Document::Components::ReferenceElements::Citation.new(
             bibitemid: target,
             type: "inline",
             citeas: citeas,
           )
-          locality = ::Metanorma::Document::Builder::Locality.parse(content.to_s)
-          origin.locality_stack = locality.stacks unless locality.stacks.empty?
+          localities = term_source_localities(children.first, content)
+          origin.locality_stack = localities unless localities.empty?
           source = T::TermSource.new(
             status: term_source_status(children),
             type: "authoritative",
@@ -1153,19 +1100,29 @@ module Metanorma
         end
 
         def term_source_reference(first)
-          if first.is_a?(CORE::CrossReferenceElement)
-            content = first.content.to_s
-            if content.empty?
-              content = Array(first.reference_args)
-                .map { |arg| "#{arg.name}=#{arg.value}" }.join(",")
+          return nil unless first.is_a?(CORE::CrossReferenceElement)
+
+          [first.target.to_s, first.content.to_s]
+        end
+
+        # The locality of a term source: the citation arguments Ceradoc
+        # parsed from the cross reference, else the locality grammar of the
+        # reference display text the CoreModel carries.
+        def term_source_localities(first, content)
+          args = first.is_a?(CORE::CrossReferenceElement) ?
+            Array(first.reference_args) : []
+          unless args.empty?
+            stack = ::Metanorma::Document::Relaton::LocalityStack.new
+            args.each do |arg|
+              locality = ::Metanorma::Document::Relaton::BibItemLocality.new(
+                type: arg.name.to_s,
+              )
+              locality.reference_from = arg.value.to_s
+              stack.locality << locality
             end
-            [first.target.to_s, content.gsub(/\\(.)/, '\\1')]
-          elsif first.is_a?(CORE::TextContent)
-            match = /\A<<([^,<>]+)(?:,([^<>]+))?>>/.match(
-              first.text.to_s.strip
-            )
-            match && [match[1].strip, match[2].to_s.strip]
+            return [stack]
           end
+          ::Metanorma::Document::Builder::Locality.parse(content.to_s).stacks
         end
 
         def term_source_status(children)
@@ -1244,26 +1201,15 @@ module Metanorma
         def prefetch_bibliography(body)
           @resolved_entries = {}
           @bibitems = {}
-          @loose_entries = nil
           body.each_with_index do |node, index|
             at = "document/#{index}"
-            if node.is_a?(CORE::Bibliography)
-              Array(node.entries).each_with_index do |entry, i|
-                resolve_entry(entry,
-                              entry.anchor_name || id(entry, "#{at}/#{i}"))
-              end
-            elsif node.is_a?(CORE::HeaderElement) && index.positive? &&
-                bibliography_heading?(node)
-              @loose_entries = []
-            elsif @loose_entries && node.is_a?(CORE::ParagraphBlock)
-              entry = loose_bibliography_entry(node)
-              @loose_entries << [entry, at] if entry
+            next unless node.is_a?(CORE::Bibliography)
+
+            Array(node.entries).each_with_index do |entry, i|
+              resolve_entry(entry,
+                            entry.anchor_name || id(entry, "#{at}/#{i}"))
             end
           end
-          Array(@loose_entries).each do |entry, path|
-            resolve_entry(entry, entry.anchor_name || path)
-          end
-          @loose_entries = nil if @loose_entries&.empty?
         end
 
         def add_bibliography(root, node, path)
@@ -1292,31 +1238,11 @@ module Metanorma
           item.extend(::Metanorma::Document::ReferenceAnchor)
           item.anchor = entry.anchor_name.to_s unless entry.anchor_name.to_s.empty?
           item.id = "_#{Metanorma::Utils.random_uuid}"
-          smartformat_item(item)
           if @resolved_entries && entry.anchor_name
             @resolved_entries[key] = item
             @bibitems[key] = item
           end
           item
-        end
-
-        # The legacy bibliography renderer applies the typography smart
-        # format to the record's text nodes, including nested records.
-        def smartformat_item(item)
-          Array(item.title).each { |title| smartformat_field(title) }
-          Array(item.abstract).each { |abstract| smartformat_field(abstract) }
-          Array(item.relation).each do |relation|
-            smartformat_item(relation.bibitem) if relation.bibitem
-          end
-          item
-        end
-
-        def smartformat_field(field)
-          content = field.content
-          return unless content.is_a?(String)
-
-          formatted = ::Metanorma::Utils.smartformat(content)
-          field.content = formatted unless formatted == content
         end
 
         # A cross reference to a bibliography anchor is the citation eref.
@@ -1358,10 +1284,6 @@ module Metanorma
           append(references, "p",
                  paragraph(CORE::ParagraphBlock.new(content: label),
                            "document/references/preface"))
-        end
-
-        def bibliography_heading?(node)
-          normalized_title(node.title) == "bibliography"
         end
 
         # OGC Cleanup#sort_biblio / #biblio_reorder: the informative
@@ -1459,44 +1381,6 @@ module Metanorma
           cite[:author].to_s
         rescue StandardError
           ""
-        end
-
-        def start_loose_bibliography(_node)
-          @bibliography_entries = []
-        end
-
-        def loose_bibliography_entry(node)
-          text = node.content.to_s.strip
-          return nil if text.start_with?("bibliography]")
-
-          match = /\A\*\s*\[\[\[(?<anchor>[^,\]]+),\s*(?<id>[^\]]+)\]\]\]\s*(?<ref>.*)\z/m
-            .match(text)
-          return nil unless match
-
-          CORE::BibliographyEntry.new(
-            anchor_name: match[:anchor].strip,
-            document_id: match[:id].strip,
-            ref_text: match[:ref].strip.sub(/\A,\s*/, ""),
-          )
-        end
-
-        def add_loose_bibliography_section(root)
-          entries = @loose_entries
-          @loose_entries = nil
-          return if entries.nil? || entries.empty?
-
-          section = S::StandardReferencesSection.new(
-            id: "_#{Metanorma::Utils.random_uuid}",
-            normative: false,
-            obligation: "informative",
-          )
-          section.title = title_element(document_label("bibliography") ||
-                                       "Bibliography")
-          section.references = entries.each_with_index.map do |(entry, path), i|
-            track_refid(entry.anchor_name)
-            resolve_entry(entry, entry.anchor_name || id(entry, "#{path}/#{i}"))
-          end
-          append(root.bibliography, "references", section)
         end
 
         # ---- boilerplate ---------------------------------------------------
