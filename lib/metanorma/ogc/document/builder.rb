@@ -1,8 +1,15 @@
 # frozen_string_literal: true
 
 require "liquid"
+require "htmlentities"
+require "relaton/render"
 require "metanorma/standoc"
 require "metanorma/document"
+
+# The OGC i18n label pack layers over the core packs.
+Metanorma::Document::Builder::Labels.register_pack_dir(
+  File.expand_path("../../../isodoc/ogc", __dir__),
+)
 
 module Metanorma
   module Ogc
@@ -51,33 +58,86 @@ module Metanorma
           "abstract_test" => "abstracttest",
         }.freeze
 
+        # The legacy section type streamlines ("terms and definitions"):
+        # every title in this family classifies as a terms section.
+        TERMS_TITLES = [
+          "terms and definitions",
+          "terms, definitions and abbreviated terms",
+          "terms, definitions and symbols",
+          "terms, definitions and abbreviations",
+          "terms, definitions, symbols and abbreviations",
+          "terms, definitions, symbols and abbreviated terms",
+          "glossary",
+        ].freeze
+
+        # The legacy section type streamline ("symbols and abbreviated
+        # terms"): every title in this family classifies as a definitions
+        # section.
+        DEFINITIONS_TITLES = [
+          "symbols and abbreviated terms",
+          "symbols and abbreviations",
+          "symbols",
+          "abbreviated terms",
+          "abbreviations",
+        ].freeze
+
+        # The stages the OGC cleanup counts as published (Cleanup#published?).
+        PUBLISHED_STAGES = %w[approved deprecated retired published].freeze
+
+        # The OGC presentation colour palette (Converter::OGC_COLORS).
+        OGC_COLORS = {
+          "text" => "rgb(88, 89, 91)",
+          "secondary-shade-1" => "rgb(237, 193, 35)",
+          "secondary-shade-2" => "rgb(246, 223, 140)",
+          "background-definition-term" => "rgb(215, 243, 255)",
+          "background-definition-description" => "rgb(242, 251, 255)",
+          "text-title" => "rgb(33, 55, 92)",
+          "background-page" => "rgb(33, 55, 92)",
+          "background-text-label-legacy" => "rgb(33, 60, 107)",
+          "background-term-preferred-label" => "rgb(249, 235, 187)",
+          "background-term-deprecated-label" => "rgb(237, 237, 238)",
+          "background-term-admitted-label" => "rgb(223, 236, 249)",
+          "background-table-header" => "rgb(33, 55, 92)",
+          "background-table-row-even" => "rgb(252, 246, 222)",
+          "background-table-row-odd" => "rgb(254, 252, 245)",
+          "admonition-note" => "rgb(79, 129, 189)",
+          "admonition-tip" => "rgb(79, 129, 189)",
+          "admonition-editor" => "rgb(79, 129, 189)",
+          "admonition-important" => "rgb(79, 129, 189)",
+          "admonition-warning" => "rgb(79, 129, 189)",
+          "admonition-caution" => "rgb(79, 129, 189)",
+          "admonition-todo" => "rgb(79, 129, 189)",
+          "admonition-safety-precaution" => "rgb(79, 129, 189)",
+        }.freeze
+
         def build_body(root, body)
           root.preface ||= S::Preface.new
-          root.preface.content ||= []
           root.sections ||= S::Sections.new
           root.sections.clause ||= []
           root.annex ||= []
           root.bibliography ||= S::BibliographySection.new
           root.bibliography.references ||= []
 
-          @bibliography_entries = nil
+          prefetch_bibliography(body)
+          @preface_items = { clauses: [] }
+          @security_clause = nil
+          @submitters = nil
           body.each_with_index do |node, index|
             at = "document/#{index}"
             if comment?(node) || node.is_a?(CORE::FrontmatterBlock)
               next
             elsif node.is_a?(CORE::HeaderElement)
-              next if node.document_title?
-
-              start_loose_bibliography(node) if bibliography_heading?(node)
+              next
             elsif node.is_a?(CORE::Bibliography)
               add_bibliography(root, node, at)
             elsif node.is_a?(CORE::SectionElement)
               add_top_section(root, node, at)
-            elsif node.is_a?(CORE::ParagraphBlock) && @bibliography_entries
-              add_loose_bibliography_entry(node, at)
             end
           end
-          add_loose_bibliography_section(root) if @bibliography_entries
+          add_preface(root)
+          add_loose_bibliography_section(root)
+          sort_bibliography(root)
+          sort_annexes(root)
           add_boilerplate(root)
           root
         end
@@ -88,6 +148,116 @@ module Metanorma
           Bibdata.build(@node, document: document, converter: @converter)
         end
 
+        # The OGC presentation metadata: the OGC colour palette, with the
+        # 2022/2026 document scheme shades and the white-paper title/background
+        # palette (Converter#update_colors).
+        def presentation_metadata
+          metadata = super
+          ogc_colors.each do |name, value|
+            setter = :"color_#{name.tr('-', '_').sub(/_(\d)\z/, '\1')}="
+            metadata.public_send(setter, value)
+          end
+          metadata
+        end
+
+        # The OGC modspec cleanup records every requirement anchor beside
+        # its identifier(s), and the NCName form of each identifier when it
+        # differs, in the misc-container alias table.
+        def metanorma_extension(root)
+          extension = super
+          table = anchor_aliases_table
+          extension.table = [table] if table
+          extension
+        end
+
+        def anchor_aliases_table
+          aliases = @requirement_aliases
+          return nil if aliases.nil? || aliases.empty?
+
+          table = C::Tables::TableBlock.new(
+            id: "_#{Metanorma::Utils.random_uuid}",
+            anchor: "_misccontainer_anchor_aliases",
+          )
+          tbody = C::Tables::TableBodySection.new
+          aliases.each do |anchor, identifiers|
+            row = C::Tables::TextTableRow.new
+            append_cell(row, "th", anchor)
+            identifiers.each do |identifier|
+              append_cell(row, "td", identifier)
+              ncname = Metanorma::Utils.to_ncname(identifier)
+              append_cell(row, "td", ncname) if ncname != identifier
+            end
+            append(tbody, "tr", row)
+          end
+          table.tbody = tbody
+          table
+        end
+
+        def append_cell(row, tag, text)
+          cell = if tag == "th"
+                   C::Tables::HeaderTableCell.new
+                 else
+                   C::Tables::TextTableCell.new
+                 end
+          cell.text = text.to_s
+          append(row, tag, cell)
+        end
+
+        def record_requirement_alias(model)
+          return if model.anchor.to_s.empty?
+
+          identifiers = Array(model.identifier)
+            .map { |value| value.to_s.strip }.reject(&:empty?)
+          return if identifiers.empty?
+
+          (@requirement_aliases ||= []) << [model.anchor, identifiers]
+        end
+
+        def ogc_colors
+          colors = OGC_COLORS.dup
+          scheme = @converter&.document_scheme(@node).to_s
+          if %w[2026 2022].include?(scheme)
+            colors["secondary-shade-1"] = "rgb(0, 177, 255)"
+            colors["secondary-shade-2"] = "rgb(0, 177, 255)"
+          end
+          if @node&.attr("doctype") == "white-paper"
+            colors["text-title"] = "rgb(68, 84, 106)"
+            colors["background-page"] = "rgb(68, 84, 106)"
+          end
+          colors
+        end
+
+        # The OGC cleanup counts the approved/deprecated/retired/published
+        # stages as published (Cleanup#published?).
+        def extension_stage_published(root)
+          declared = @node&.attr("docstage-published")
+          unless declared.nil?
+            return declared == "true" ? "true" : "false"
+          end
+
+          stage = root.bibdata&.status&.stage&.content.to_s
+          published = PUBLISHED_STAGES.include?(stage.downcase) ||
+            (!stage.empty? && stage.to_i.positive? && stage.to_i >= 60)
+          published ? "true" : "false"
+        end
+
+        # Every OGC table cell is vertically middle (Converter#table_cell);
+        # the submitters table is unnumbered (Cleanup#insert_submitters).
+        def table(node, path)
+          result = super
+          result.unnumbered = true if @in_submitters
+          each_table_cell(result) { |cell| cell.valign = "middle" }
+          result
+        end
+
+        def each_table_cell(table)
+          [table.thead, table.tbody, table.tfoot].compact.each do |section|
+            Array(section.tr).each do |row|
+              (Array(row.th) + Array(row.td)).each { |cell| yield cell }
+            end
+          end
+        end
+
         # ---- top-level sections -------------------------------------------
 
         def add_top_section(root, node, path)
@@ -95,38 +265,139 @@ module Metanorma
           title = section_title(node)
           case
           when style == "abstract"
-            root.preface.abstract = build_content_section(node, path, S::Abstract)
+            @preface_items[:abstract] = [node, path]
           when style == "preface"
-            add_preface_section(root, node, path, title)
+            add_preface_section(node, path, title)
           when style == "appendix"
             append(root, "annex", build_annex(node, path))
           when title.casecmp("submitters").zero? ||
                title.casecmp("contributors").zero?
-            append(root.preface, "clause",
-                   build_clause(node, path, type: "submitters",
-                                         obligation: "informative"))
+            @submitters = [node, path]
           when terms_title?(node)
             append(root.sections, "clause", build_terms_clause(node, path))
           else
-            append(root.sections, "clause",
-                   build_clause(node, path,
-                                type: legacy_clause_type(node),
-                                obligation: section_obligation(node)))
+            type = legacy_clause_type(node)
+            if type == "security" && !engineering_report?
+              @security_clause = [node, path]
+            elsif type == "security"
+              append(root.sections, "clause",
+                     build_clause(node, path,
+                                  obligation: section_obligation(node)))
+            else
+              append(root.sections, "clause",
+                     build_clause(node, path,
+                                  type: type,
+                                  obligation: section_obligation(node)))
+            end
           end
         end
 
-        def add_preface_section(root, node, path, title)
+        def add_preface_section(node, path, title)
           case normalized_title(title)
           when "preface"
-            root.preface.foreword =
-              build_content_section(node, path, S::Foreword)
+            @preface_items[:foreword] = [node, path]
           when "acknowledgements"
-            root.preface.acknowledgements =
-              build_content_section(node, path, S::Acknowledgements)
+            @preface_items[:acknowledgements] = [node, path]
           else
+            @preface_items[:clauses] << [node, path]
+          end
+        end
+
+        # The preface in the order the legacy Standoc/OGC cleanup assembles:
+        # abstract, foreword, preface clauses (in document order),
+        # acknowledgements, executivesummary, security, submitters.
+        def add_preface(root)
+          items = @preface_items
+          if (node, path = items[:abstract])
+            abstract = build_content_section(node, path, S::Abstract)
+            append(root.preface, "abstract", abstract)
+            attach_bibdata_abstract(root, abstract)
+          end
+          if (node, path = items[:foreword])
+            foreword = build_content_section(node, path, S::Foreword)
+            foreword.obligation = "informative"
+            append(root.preface, "foreword", foreword)
+          end
+          items[:clauses].each do |node, path|
             append(root.preface, "clause",
                    build_clause(node, path, obligation: "informative"))
           end
+          if (node, path = items[:acknowledgements])
+            acknowledgements = build_content_section(node, path,
+                                                     S::Acknowledgements)
+            acknowledgements.obligation = "informative"
+            append(root.preface, "acknowledgements", acknowledgements)
+          end
+          add_security_clause(root.preface)
+          add_submitters_clause(root.preface)
+        end
+
+        # OGC Cleanup#insert_security: an authored security clause moves into
+        # the preface; an absent one is created ("Security considerations").
+        def add_security_clause(preface)
+          if @security_clause
+            node, path = @security_clause
+            append(preface, "clause",
+                   build_clause(node, path, type: "security",
+                                obligation: "informative"))
+            return
+          end
+          return if engineering_report?
+
+          clause = S::ClauseSection.new(id: "_#{Metanorma::Utils.random_uuid}")
+          clause.type = "security"
+          clause.obligation = "informative"
+          clause.title = title_element("Security considerations")
+          label = document_label("security_empty") ||
+            "No security considerations have been made for this document."
+          append(clause, "p",
+                 paragraph(CORE::ParagraphBlock.new(content: label),
+                           "document/preface/security"))
+          append(preface, "clause", clause)
+        end
+
+        # OGC Cleanup#insert_submitters: the Submitters/Contributors clause
+        # moves into the preface, its tables unnumbered.
+        def add_submitters_clause(preface)
+          return unless @submitters
+
+          node, path = @submitters
+          title = section_title(node)
+          type = title.casecmp("contributors").zero? ? "contributors" :
+            "submitters"
+          previous = @in_submitters
+          @in_submitters = true
+          append(preface, "clause",
+                 build_clause(node, path, type: type,
+                              obligation: "informative"))
+        ensure
+          @in_submitters = previous
+        end
+
+        def engineering_report?
+          doctype_name == "engineering-report"
+        end
+
+        def doctype_name
+          value = @node&.attr("doctype").to_s.gsub(/\s+/, "-").downcase
+          value = "standard" if value.empty? || value == "article"
+          value
+        end
+
+        # The bibliography abstract: the abstract section's paragraphs
+        # without ids, copied into the bibliographic record (Standoc
+        # Cleanup#make_abstract).
+        def attach_bibdata_abstract(root, abstract)
+          paragraphs = Array(abstract.paragraphs)
+          return if paragraphs.empty? || !root.bibdata
+
+          content = paragraphs.map do |para|
+            para.to_xml(declaration: false)
+          end.join("\n")
+          content = content.gsub(/ id="[^"]*"/, "")
+          root.bibdata.abstract = [
+            ::Relaton::Bib::Abstract.new(content: content),
+          ]
         end
 
         def build_clause(node, path, type: nil, obligation: nil,
@@ -154,17 +425,65 @@ module Metanorma
           annex.anchor = anchor if anchor
           annex.obligation = section_obligation(node, default: "informative")
           annex.title = title_element(section_title(node))
-          add_section_children(annex, node, path, obligation: annex.obligation)
+          if terms_title?(node)
+            @terms_annex = annex
+            add_terms_annex_content(annex, node, path)
+          else
+            add_section_children(annex, node, path, obligation: annex.obligation)
+          end
           annex
         end
 
-        def add_section_children(parent, node, path, obligation:)
+        # OGC Cleanup#sort_annexes: the glossary annex (the annex holding
+        # terms) and the revision history annex move to the end, in that
+        # order.
+        def sort_annexes(root)
+          annexes = Array(root.annex)
+          return if annexes.size < 2
+
+          glossary = annexes.find { |a| a.equal?(@terms_annex) }
+          revision = annexes.find do |a|
+            !a.equal?(glossary) && revision_history_annex?(a)
+          end
+          rest = annexes - [glossary, revision].compact
+          root.annex = rest + [glossary, revision].compact
+        end
+
+        def revision_history_annex?(annex)
+          title = Array(annex.title&.text).join
+          normalized_title(title) == "revision history"
+        end
+
+        # The OGC glossary annex: the OGC terms_annex_parse wraps the terms
+        # subsections in a terms clause (the cleanup terms_terms_cleanup).
+        def add_terms_annex_content(annex, node, path)
+          clause = S::ClauseSection.new(
+            id: "_#{Metanorma::Utils.random_uuid}",
+            type: "terms",
+            obligation: "normative",
+          )
           Array(node.children).each_with_index do |child, index|
             next if comment?(child)
 
             at = "#{path}/children/#{index}"
             if child.is_a?(CORE::SectionElement)
-              append_section(parent, child, at, obligation)
+              append(clause, "terms", build_terms_section(child, at))
+            else
+              block(clause, child, at)
+            end
+          end
+          append(annex, "clause", clause)
+        end
+
+        def add_section_children(parent, node, path, obligation:,
+                                 terms_names: nil)
+          Array(node.children).each_with_index do |child, index|
+            next if comment?(child)
+
+            at = "#{path}/children/#{index}"
+            if child.is_a?(CORE::SectionElement)
+              append_section(parent, child, at, obligation,
+                             terms_names: terms_names)
             elsif child.is_a?(CORE::Bibliography)
               add_bibliography(@root, child, at)
             else
@@ -173,12 +492,15 @@ module Metanorma
           end
         end
 
-        def append_section(parent, child, path, obligation)
-          if terms_title?(child)
-            append(parent, "terms", build_terms_section(child, path))
+        def append_section(parent, child, path, obligation, terms_names: nil)
+          if terms_title?(child) && !definitions_title?(child)
+            title = terms_names && terms_names[:terms]
+            append(parent, "terms", build_terms_section(child, path,
+                                                        title: title))
           elsif definitions_title?(child)
+            title = terms_names && terms_names[:definitions]
             append(parent, "definitions",
-                   build_definitions_section(child, path))
+                   build_definitions_section(child, path, title: title))
           else
             append(parent, "clause",
                    build_clause(child, path,
@@ -227,27 +549,73 @@ module Metanorma
         end
 
         def section_title(node)
-          title = node.title.to_s.gsub(/<[^<>]+>/, "").strip
+          node.title.to_s.gsub(/<[^<>]+>/, "").strip
+        end
+
+        # The section type classification title: the authored `heading`
+        # attribute when present (the legacy sectiontype1), else the title.
+        def classification_title(node)
           heading = section_attr(node, "heading")
           return heading unless heading.nil? || heading.empty?
 
-          title
+          section_title(node)
         end
 
         def terms_title?(node)
-          title = normalized_title(section_title(node))
-          %w[
-            terms and definitions
-            terms, definitions and abbreviated terms
-            terms, definitions, symbols and abbreviations
-            terms, definitions, symbols and abbreviated terms
-            glossary
-          ].include?(title) || section_style(node) == "glossary"
+          title = normalized_title(classification_title(node))
+          TERMS_TITLES.include?(title) || section_style(node) == "glossary"
         end
 
         def definitions_title?(node)
-          title = normalized_title(section_title(node))
-          title.include?("abbreviated") || title == "symbols"
+          title = normalized_title(classification_title(node))
+          DEFINITIONS_TITLES.include?(title)
+        end
+
+        # The definitions section type (Standoc Converter#symbols_attrs).
+        def definitions_type(node)
+          case normalized_title(classification_title(node))
+          when "abbreviated terms", "abbreviations" then "abbreviated_terms"
+          when "symbols" then "symbols"
+          end
+        end
+
+        # The OGC cleanup auto-names a terms clause and its subsection when
+        # the clause holds a single terms subsection and at most one
+        # definitions subsection (SectionNames#auto_name_terms).
+        def terms_auto_names(node)
+          sections = Array(node.children).grep(CORE::SectionElement)
+          terms_sub = sections.select do |s|
+            terms_title?(s) && !definitions_title?(s)
+          end
+          defs_sub = sections.select { |s| definitions_title?(s) }
+          return {} unless terms_sub.size == 1 && defs_sub.size <= 1 &&
+            (sections - terms_sub - defs_sub).empty?
+
+          type = defs_sub.first ? definitions_type(defs_sub.first) : :none
+          {
+            clause: terms_clause_label(type),
+            terms: "Terms and definitions",
+            definitions: definitions_label(type),
+          }
+        end
+
+        def terms_clause_label(definitions_type)
+          case definitions_type
+          when :none then "Terms and definitions"
+          when "symbols" then "Terms, definitions and symbols"
+          when "abbreviated_terms"
+            "Terms, definitions and abbreviated terms"
+          else "Terms, definitions, symbols and abbreviated terms"
+          end
+        end
+
+        def definitions_label(type)
+          case type
+          when "symbols" then "Symbols"
+          when "abbreviated_terms" then "Abbreviated terms"
+          when :none then nil
+          else "Symbols and abbreviated terms"
+          end
         end
 
         # The OGC legacy clause type: the authored type style plus the
@@ -311,6 +679,18 @@ module Metanorma
         end
 
         # ---- blocks (OGC requirement and component blocks) ----------------
+
+        # Legacy Standoc block id_attr: an authored block anchor is the
+        # element's anchor, while its id is a generated UUID.
+        def paragraph(node, path, authored: true, children: nil)
+          para = super
+          anchor = node.id.to_s
+          unless anchor.empty?
+            para.anchor = anchor
+            para.id = "_#{Metanorma::Utils.random_uuid}"
+          end
+          para
+        end
 
         def block(parent, node, path)
           if requirement_block?(node)
@@ -376,6 +756,7 @@ module Metanorma
           model.obligation = unquote(element_attr(node, "obligation")) if
             element_attr(node, "obligation")
           populate_requirement(model, node, path)
+          record_requirement_alias(model)
           model
         end
 
@@ -549,17 +930,42 @@ module Metanorma
           )
           anchor = authored_anchor(node)
           clause.anchor = anchor if anchor
-          clause.title = title_element(section_title(node))
-          add_section_children(clause, node, path, obligation: clause.obligation)
+          names = terms_auto_names(node)
+          clause.title = title_element(names[:clause] || section_title(node))
+          add_terms_boilerplate(clause, node)
+          add_section_children(clause, node, path,
+                               obligation: clause.obligation,
+                               terms_names: names)
           clause
         end
 
-        def build_terms_section(node, path)
+        # The terms boilerplate the legacy termdef_boilerplate_insert places
+        # after the terms clause title: the internal terms statement when the
+        # clause carries terms and no termdocsource.
+        def add_terms_boilerplate(clause, node)
+          has_terms = Array(node.children).any? do |child|
+            child.is_a?(CORE::SectionElement) && terms_title?(child) &&
+              !definitions_title?(child)
+          end
+          return unless has_terms
+
+          label = document_label("internal_terms_boilerplate")
+          return if label.nil? || label.empty?
+
+          core = ::Metanorma::Document::Builder::Source.parse(
+            label, format: :asciidoc, resolve_includes: false,
+          )
+          Array(core.children).each_with_index do |child, index|
+            block(clause, child, "document/terms/boilerplate/#{index}")
+          end
+        end
+
+        def build_terms_section(node, path, title: nil)
           terms = S::TermsSection.new(
             id: "_#{Metanorma::Utils.random_uuid}",
             obligation: section_obligation(node),
           )
-          terms.title = title_element(section_title(node))
+          terms.title = title_element(title || section_title(node))
           Array(node.children).each_with_index do |child, index|
             next if comment?(child)
 
@@ -573,13 +979,16 @@ module Metanorma
           terms
         end
 
-        def build_definitions_section(node, path)
+        def build_definitions_section(node, path, title: nil)
           definitions = S::DefinitionSection.new(
             id: "_#{Metanorma::Utils.random_uuid}",
             obligation: section_obligation(node),
           )
-          definitions.type = "abbreviated_terms"
-          definitions.title = title_element(section_title(node))
+          type = definitions_type(node)
+          definitions.type = type if type
+          definitions.title = title_element(
+            title || definitions_label(type) || section_title(node)
+          )
           previous = @in_definitions
           @in_definitions = true
           Array(node.children).each_with_index do |child, index|
@@ -592,14 +1001,40 @@ module Metanorma
           @in_definitions = previous
         end
 
+        # The OGC symbols_cleanup sorts a definitions list by its symbol key
+        # (case-insensitively, punctuation after the letter, digits last).
+        def definition_list_block(parent, node, path)
+          return super unless @in_definitions
+
+          items = Array(node.items).sort_by do |item|
+            term = definition_item_term(item)
+            key = symbol_key(term)
+            [key.downcase, key, term.to_s]
+          end
+          ordered = node.dup
+          ordered.items = items
+          super(parent, ordered, path)
+        end
+
+        def definition_item_term(item)
+          terms = Array(item.terms)
+          terms = [item.term] if terms.empty?
+          terms.first.to_s
+        end
+
+        def symbol_key(term)
+          ::HTMLEntities.new.decode(term.to_s)
+            .gsub(/[\[\]{}<>()]/, "").gsub(/\s/m, "")
+            .gsub(/[[:punct:]]|[_^]/, ":\\0").delete("`")
+        end
+
         def build_term(node, path)
           name = section_title(node)
-          term = T::Term.new(
-            id: "_#{Metanorma::Utils.random_uuid}",
-            anchor: authored_anchor(node) || unique_anchor("term", name),
-            preferred: [preferred_designation(name)],
-          )
-          add_term_body(term, node, path)
+          anchor = authored_anchor(node) || unique_anchor("term", name)
+          term = T::Term.new(id: "_#{Metanorma::Utils.random_uuid}",
+                             anchor: anchor)
+          register_term_designation(name, anchor, designation: name)
+          add_term_body(term, node, path, name)
           term
         end
 
@@ -611,31 +1046,63 @@ module Metanorma
           )
         end
 
-        def add_term_body(term, node, path)
-          definition_blocks = []
+        # The term's children are assigned by their model slots; the term
+        # mapping orders them (preferred, definition, termnote, termexample,
+        # source) as the legacy cleanup does.
+        def add_term_body(term, node, path, name)
+          direct = []
+          definitions = []
+          notes = []
+          sources = []
+          flush = lambda do
+            next if direct.empty?
+
+            definitions << T::TermDefinition.new(
+              id: "_#{Metanorma::Utils.random_uuid}",
+              verbalexpression: direct_verbal_expression(direct, path),
+            )
+            direct = []
+          end
           Array(node.children).each_with_index do |child, index|
             next if comment?(child)
 
             at = "#{path}/children/#{index}"
             if term_source_block?(child)
-              # Term source resolution (Relaton citation) is not part of
-              # the minimal builder yet.
-              next
-            elsif child.is_a?(CORE::OpenBlock) &&
-                child.block_semantic_type.to_s == ".definition"
-              definition_blocks << child
+              flush.call
+              source = build_term_source(child, at)
+              sources << source if source
             elsif term_note_block?(child)
-              term.note = Array(term.note) + [build_term_note(child, at)]
-            elsif child.is_a?(CORE::ParagraphBlock)
-              definition_blocks << child
+              flush.call
+              notes << build_term_note(child, at)
+            elsif definition_open_block?(child)
+              flush.call
+              definitions << build_term_definition(child, at)
             else
-              definition_blocks << child
+              direct << child
             end
           end
-          definitions = definition_blocks.each_with_index.map do |child, index|
-            build_term_definition(child, "#{path}/definition/#{index}")
-          end
+          flush.call
+          term.preferred = [preferred_designation(name)]
           term.definition = definitions unless definitions.empty?
+          term.note = notes unless notes.empty?
+          term.source = sources unless sources.empty?
+        end
+
+        # The direct blocks of a term entry (the legacy
+        # generate_termdefinitions wraps them all in one definition).
+        def direct_verbal_expression(blocks, path)
+          verbal = T::VerbalExpression.new(
+            id: "_#{Metanorma::Utils.random_uuid}",
+          )
+          blocks.each_with_index do |child, index|
+            block(verbal, child, "#{path}/definition/#{index}")
+          end
+          verbal
+        end
+
+        def definition_open_block?(node)
+          node.is_a?(CORE::OpenBlock) &&
+            node.block_semantic_type.to_s == ".definition"
         end
 
         def term_source_block?(node)
@@ -648,6 +1115,73 @@ module Metanorma
             (children.first.is_a?(CORE::TextContent) &&
              children.first.text.to_s.strip.start_with?("<<") &&
              node.content.to_s.strip.start_with?("<<"))
+        end
+
+        def add_term_source(target, node, path)
+          source = build_term_source(node, path)
+          append(target, "source", source) if source
+        end
+
+        # The legacy termsource(): the cross reference's target and locality
+        # as the origin, the status (identical/modified) and the source type
+        # (authoritative).
+        def build_term_source(node, path)
+          children = Array(node.children).reject do |c|
+            c.is_a?(CORE::TextContent) && c.text.to_s.strip.empty?
+          end
+          target, content = term_source_reference(children.first)
+          return nil unless target
+
+          citeas = bibitem_citeas(target)
+          return nil if citeas.nil?
+
+          origin = ::Metanorma::Document::Components::ReferenceElements::Citation.new(
+            bibitemid: target,
+            type: "inline",
+            citeas: citeas,
+          )
+          locality = ::Metanorma::Document::Builder::Locality.parse(content.to_s)
+          origin.locality_stack = locality.stacks unless locality.stacks.empty?
+          source = T::TermSource.new(
+            status: term_source_status(children),
+            type: "authoritative",
+            origin: origin,
+          )
+          modification = term_source_modification(children, path)
+          source.modification = modification if modification
+          source
+        end
+
+        def term_source_reference(first)
+          if first.is_a?(CORE::CrossReferenceElement)
+            [first.target.to_s, first.content.to_s]
+          elsif first.is_a?(CORE::TextContent)
+            match = /\A<<([^,<>]+)(?:,([^<>]+))?>>/.match(
+              first.text.to_s.strip
+            )
+            match && [match[1].strip, match[2].to_s.strip]
+          end
+        end
+
+        def term_source_status(children)
+          text = term_source_modification_text(children)
+          text.empty? ? "identical" : "modified"
+        end
+
+        def term_source_modification(children, path)
+          text = term_source_modification_text(children)
+          return nil if text.empty?
+
+          modification = ::Metanorma::Document::Components::ReferenceElements::SourceModification.new
+          modification.p = [paragraph(CORE::ParagraphBlock.new(content: text),
+                                     "#{path}/modification", authored: false)]
+          modification
+        end
+
+        def term_source_modification_text(children)
+          text = Array(children[1..]).grep(CORE::TextContent)
+            .map(&:text).join.strip
+          text.start_with?(",") ? text.delete_prefix(",").strip : text
         end
 
         def term_note_block?(node)
@@ -664,17 +1198,31 @@ module Metanorma
         end
 
         def build_term_definition(node, path)
-          verbal = T::VerbalExpression.new
-          blocks = if node.is_a?(CORE::OpenBlock) &&
-              node.block_semantic_type.to_s == ".definition"
-                     Array(node.children).reject { |c| component_block?(c) }
+          definition = T::TermDefinition.new(
+            id: "_#{Metanorma::Utils.random_uuid}",
+          )
+          verbal = T::VerbalExpression.new(
+            id: "_#{Metanorma::Utils.random_uuid}",
+          )
+          blocks = if definition_open_block?(node)
+                     Array(node.children).reject do |c|
+                       component_block?(c) || term_source_block?(c)
+                     end
                    else
                      [node]
                    end
           blocks.each_with_index do |child, index|
             block(verbal, child, "#{path}/blocks/#{index}")
           end
-          T::TermDefinition.new(verbalexpression: verbal)
+          definition.verbalexpression = verbal
+          if definition_open_block?(node)
+            sources = Array(node.children).select { |c| term_source_block?(c) }
+              .each_with_index.filter_map do |child, index|
+                build_term_source(child, "#{path}/source/#{index}")
+              end
+            definition.source = sources unless sources.empty?
+          end
+          definition
         end
 
         # ---- bibliography --------------------------------------------------
@@ -682,6 +1230,35 @@ module Metanorma
         def bibliography
           @bibliography ||=
             ::Metanorma::Document::Builder::Bibliography.new(@converter, @node)
+        end
+
+        # Resolve every bibliography entry before the body is built: an
+        # in-text citation (`<<anchor>>`) resolves to its bibitem's
+        # rendered identifier, and a term source reads its cited item's
+        # identifier (the legacy cleanup's xref resolution).
+        def prefetch_bibliography(body)
+          @resolved_entries = {}
+          @bibitems = {}
+          @loose_entries = nil
+          body.each_with_index do |node, index|
+            at = "document/#{index}"
+            if node.is_a?(CORE::Bibliography)
+              Array(node.entries).each_with_index do |entry, i|
+                resolve_entry(entry,
+                              entry.anchor_name || id(entry, "#{at}/#{i}"))
+              end
+            elsif node.is_a?(CORE::HeaderElement) && index.positive? &&
+                bibliography_heading?(node)
+              @loose_entries = []
+            elsif @loose_entries && node.is_a?(CORE::ParagraphBlock)
+              entry = loose_bibliography_entry(node)
+              @loose_entries << [entry, at] if entry
+            end
+          end
+          Array(@loose_entries).each do |entry, path|
+            resolve_entry(entry, entry.anchor_name || path)
+          end
+          @loose_entries = nil if @loose_entries&.empty?
         end
 
         def add_bibliography(root, node, path)
@@ -702,11 +1279,69 @@ module Metanorma
         end
 
         def resolve_entry(entry, anchor)
+          key = entry.anchor_name.to_s
+          cached = @resolved_entries && @resolved_entries[key]
+          return cached if cached
+
           item = bibliography.resolve(entry)
           item.extend(::Metanorma::Document::ReferenceAnchor)
           item.anchor = entry.anchor_name.to_s unless entry.anchor_name.to_s.empty?
           item.id = "_#{Metanorma::Utils.random_uuid}"
+          smartformat_item(item)
+          if @resolved_entries && entry.anchor_name
+            @resolved_entries[key] = item
+            @bibitems[key] = item
+          end
           item
+        end
+
+        # The legacy bibliography renderer applies the typography smart
+        # format to the record's text nodes, including nested records.
+        def smartformat_item(item)
+          Array(item.title).each { |title| smartformat_field(title) }
+          Array(item.abstract).each { |abstract| smartformat_field(abstract) }
+          Array(item.relation).each do |relation|
+            smartformat_item(relation.bibitem) if relation.bibitem
+          end
+          item
+        end
+
+        def smartformat_field(field)
+          content = field.content
+          return unless content.is_a?(String)
+
+          formatted = ::Metanorma::Utils.smartformat(content)
+          field.content = formatted unless formatted == content
+        end
+
+        # A cross reference to a bibliography anchor is the citation eref.
+        def reference_citation(target)
+          bibitem_citeas(target)
+        end
+
+        # The legacy format_ref/docid_prefix: a typed docidentifier whose
+        # content does not already lead with its type gets the type prefixed
+        # ("OGC 17-014r7"); spaces are non-breaking.
+        DOCID_PREFIX_OMIT = %w[
+          ISO IEC IEV ITU W3C BIPM NIST BSI CEN EASC csd metanorma
+          repository metanorma-ordinal author-date title biblio-tag-display
+        ].freeze
+
+        def bibitem_citeas(target)
+          item = @bibitems && @bibitems[target.to_s]
+          return nil unless item
+
+          identifier = Array(item.docidentifier).find(&:primary) ||
+            Array(item.docidentifier).first
+          return nil unless identifier
+
+          text = identifier.content.to_s
+          type = identifier.type.to_s
+          if !type.empty? && !DOCID_PREFIX_OMIT.include?(type) &&
+              !/\A#{Regexp.escape(type)}\b/.match?(text)
+            text = "#{type} #{text}"
+          end
+          text.gsub(" ", "\u00a0")
         end
 
         def add_normative_preface(references)
@@ -724,30 +1359,126 @@ module Metanorma
           normalized_title(node.title) == "bibliography"
         end
 
+        # OGC Cleanup#sort_biblio / #biblio_reorder: the informative
+        # bibliography is sorted (OGC first, then other standards, then
+        # other references) and its metanorma numeric identifiers renumbered.
+        def sort_bibliography(root)
+          Array(root.bibliography&.references).each do |references|
+            next if references.normative
+
+            items = Array(references.references)
+            next if items.size < 2
+
+            references.references = items.sort_by { |item| ogc_biblio_key(item) }
+            renumber_bibliography(references.references)
+          end
+        end
+
+        def renumber_bibliography(items)
+          counter = 0
+          items.each do |item|
+            counter += 1
+            identifier = Array(item.docidentifier).find do |docid|
+              docid.type == "metanorma" && /\A\[\d+\]\z/.match?(docid.content.to_s)
+            end
+            identifier.content = "[#{counter}]" if identifier
+          end
+        end
+
+        def ogc_biblio_key(item)
+          pubclass = ogc_pub_class(item)
+          ids = ogc_biblio_ids(item)
+          title = ogc_title_key(item)
+          sortkey3 = pubclass == 3 ? ogc_author_key(item) : nil
+          num = ids[:num].nil? ? ids[:abbrid].to_s :
+            format("%09d", ids[:num].to_i)
+          "#{pubclass} :: #{ids[:type]} :: #{sortkey3} :: #{num} :: " \
+            "#{format('%09d', ids[:partid])} :: #{ids[:id]} :: #{title}"
+        end
+
+        # The publisher class: OGC (rank 1), another standards body (rank 2),
+        # anything else (rank 3).
+        def ogc_pub_class(item)
+          publishers = Array(item.contributor).select do |contributor|
+            Array(contributor.role).any? { |role| role.type.to_s == "publisher" }
+          end
+          orgs = publishers.filter_map(&:organization)
+          return 1 if orgs.any? { |org| ogc_org?(org) }
+          return 2 if ogc_standards_reference?(item)
+
+          3
+        end
+
+        def ogc_org?(organization)
+          name = Array(organization.name).map(&:content).compact.first.to_s
+          abbr = organization.abbreviation&.content.to_s
+          abbr.casecmp("OGC").zero? ||
+            name.casecmp("Open Geospatial Consortium").zero?
+        end
+
+        OGC_SKIP_DOCID_TYPES = %w[DOI ISSN ISBN metanorma].freeze
+
+        def ogc_standards_reference?(item)
+          Array(item.docidentifier).any? do |docid|
+            type = docid.type.to_s
+            !type.empty? && !OGC_SKIP_DOCID_TYPES.include?(type)
+          end
+        end
+
+        def ogc_biblio_ids(item)
+          identifiers = Array(item.docidentifier)
+          docid = identifiers.find { |d| d.primary } ||
+            identifiers.find do |d|
+              type = d.type.to_s
+              !type.empty? && !OGC_SKIP_DOCID_TYPES.include?(type)
+            end || identifiers.first
+          metaid = identifiers.find { |d| d.type.to_s == "metanorma" }&.content.to_s
+          text = docid&.content.to_s
+          match = /\d-(?<partid>\d+)/.match(text)
+          num = item.docnumber.to_s
+          { id: text, num: (num.empty? ? nil : num),
+            abbrid: /\A\[\d+\]\z/.match?(metaid) ? metaid : nil,
+            partid: match ? match[:partid].to_i : 0,
+            type: docid&.type }
+        end
+
+        def ogc_title_key(item)
+          title = Array(item.title).find { |t| t.type.to_s == "main" } ||
+            Array(item.title).first || item.formattedref
+          title&.content.to_s.sub(/\A(OGC|Open Geospatial Consortium)\b/, "")
+        end
+
+        def ogc_author_key(item)
+          cite = ::Relaton::Render::General.new
+            .render_all("<references>#{item.to_xml}</references>")
+          cite[:author].to_s
+        rescue StandardError
+          ""
+        end
+
         def start_loose_bibliography(_node)
           @bibliography_entries = []
         end
 
-        def add_loose_bibliography_entry(node, path)
+        def loose_bibliography_entry(node)
           text = node.content.to_s.strip
-          return if text.start_with?("bibliography]")
+          return nil if text.start_with?("bibliography]")
 
           match = /\A\*\s*\[\[\[(?<anchor>[^,\]]+),\s*(?<id>[^\]]+)\]\]\]\s*(?<ref>.*)\z/m
             .match(text)
-          return unless match
+          return nil unless match
 
-          entry = CORE::BibliographyEntry.new(
+          CORE::BibliographyEntry.new(
             anchor_name: match[:anchor].strip,
             document_id: match[:id].strip,
-            ref_text: match[:ref].strip,
+            ref_text: match[:ref].strip.sub(/\A,\s*/, ""),
           )
-          @bibliography_entries << [entry, path]
         end
 
         def add_loose_bibliography_section(root)
-          entries = @bibliography_entries
-          @bibliography_entries = nil
-          return if entries.empty?
+          entries = @loose_entries
+          @loose_entries = nil
+          return if entries.nil? || entries.empty?
 
           section = S::StandardReferencesSection.new(
             id: "_#{Metanorma::Utils.random_uuid}",
@@ -854,6 +1585,8 @@ module Metanorma
             id: "_#{Metanorma::Utils.random_uuid}",
             obligation: "normative",
           )
+          anchor = node.id.to_s
+          clause.anchor = anchor unless anchor.empty?
           title = node.title.to_s.strip
           title = "" if title == "{blank}"
           clause.title = title_element(title) unless title.empty?
