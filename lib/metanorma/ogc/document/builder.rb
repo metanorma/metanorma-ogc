@@ -1154,7 +1154,12 @@ module Metanorma
 
         def term_source_reference(first)
           if first.is_a?(CORE::CrossReferenceElement)
-            [first.target.to_s, first.content.to_s]
+            content = first.content.to_s
+            if content.empty?
+              content = Array(first.reference_args)
+                .map { |arg| "#{arg.name}=#{arg.value}" }.join(",")
+            end
+            [first.target.to_s, content.gsub(/\\(.)/, '\\1')]
           elsif first.is_a?(CORE::TextContent)
             match = /\A<<([^,<>]+)(?:,([^<>]+))?>>/.match(
               first.text.to_s.strip
