@@ -27,6 +27,11 @@ module IsoDoc
             @image_files = ImageFiles.new(directory)
             super(input, output)
           end
+        ensure
+          @presentation = nil
+          @cover = nil
+          @style_mapping = nil
+          @image_files = nil
         end
 
         # The ISO adapter's #convert parses the XML and calls this. Called
