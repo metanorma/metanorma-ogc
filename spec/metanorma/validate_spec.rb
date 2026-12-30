@@ -1,8 +1,16 @@
+require "json"
 require "spec_helper"
 
 RSpec.describe Metanorma::Ogc do
+  before { FileUtils.rm_f "test.diagnostics.json" }
+
+  # Every message of the validation report, one a line.
+  def diagnostics
+    report = JSON.parse(File.read("test.diagnostics.json", encoding: "utf-8"))
+    report["diagnostics"].map { |d| d["message"] }.join("\n")
+  end
+
   it "Warns of version on engineering-report" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -14,12 +22,11 @@ RSpec.describe Metanorma::Ogc do
 
       text
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Version not permitted for engineering-report")
   end
 
   it "Warns of missing version on document type other than engineering-report or discussion paper" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -30,12 +37,11 @@ RSpec.describe Metanorma::Ogc do
 
       text
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Version required for standard")
   end
 
   it "Warns of illegal doctype" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -46,12 +52,11 @@ RSpec.describe Metanorma::Ogc do
 
       text
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("'pizza' is not a legal document type")
   end
 
   it "Warns of illegal doc subtype" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -63,13 +68,12 @@ RSpec.describe Metanorma::Ogc do
 
       text
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include \
-      ("'pizza' is not a permitted subtype of Standard:​ reverting to 'implementation'")
+      ("'pizza' is not a permitted subtype of Standard: reverting to 'implementation'")
   end
 
   it "Warns of illegal status" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -80,12 +84,11 @@ RSpec.describe Metanorma::Ogc do
 
       text
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("pizza is not a recognised status")
   end
 
   it "Warns of status inconsistent with doctype" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -97,12 +100,11 @@ RSpec.describe Metanorma::Ogc do
 
       text
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("draft is not an allowed status for abstract-specification-topic")
   end
 
   it "does not issue section order warnings unless document is a standard" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -112,11 +114,10 @@ RSpec.describe Metanorma::Ogc do
 
       == Symbols and Abbreviated Terms
     INPUT
-    expect(File.read("test.err.html")).not_to include("Prefatory material must be followed by (clause) Scope")
+    expect(diagnostics).not_to include("Prefatory material must be followed by (clause) Scope")
   end
 
   it "Warning if do not start with scope or introduction" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -124,12 +125,11 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Prefatory material must be followed by (clause) Scope")
   end
 
   it "Warning if introduction not followed by scope" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -140,12 +140,11 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Prefatory material must be followed by (clause) Scope")
   end
 
   it "Warning if scope not followed by conformance" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -158,12 +157,11 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Scope must be followed by Conformance")
   end
 
   it "Warning if normative references not followed by terms and definitions" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -179,12 +177,11 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Normative References must be followed by Terms and Definitions")
   end
 
   it "Warning if there are no clauses in the document" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -203,12 +200,11 @@ RSpec.describe Metanorma::Ogc do
       == Symbols and Abbreviated Terms
 
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Document must contain at least one clause")
   end
 
   it "Warning if no normative references" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -233,12 +229,11 @@ RSpec.describe Metanorma::Ogc do
       == Appendix C
 
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Normative References are mandatory")
   end
 
   it "Warning if missing abstract" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -246,12 +241,11 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Abstract is missing")
   end
 
   it "Warning if missing keywords" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -259,12 +253,11 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Keywords are missing")
   end
 
   it "Warning if missing preface" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -272,12 +265,11 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Preface is missing")
   end
 
   it "Warning if missing submitting organizations" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -285,12 +277,11 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Submitting Organizations is missing")
   end
 
   it "Warning if missing submitters" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -298,12 +289,11 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Submitters is missing")
   end
 
   it "does not warn if not missing abstract" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -316,11 +306,10 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html")).not_to include("Abstract is missing")
+    expect(diagnostics).not_to include("Abstract is missing")
   end
 
   it "does not warn if not missing keywords" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -332,11 +321,10 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html")).not_to include("Keywords are missing")
+    expect(diagnostics).not_to include("Keywords are missing")
   end
 
   it "does not warn if not missing preface" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -348,11 +336,10 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html")).not_to include("Preface is missing")
+    expect(diagnostics).not_to include("Preface is missing")
   end
 
   it "does not warn if not missing submitting organizations" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -364,11 +351,10 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html")).not_to include("Submitting Organizations is missing")
+    expect(diagnostics).not_to include("Submitting Organizations is missing")
   end
 
   it "does not warn if not missing submitters" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~"INPUT", *OPTIONS)
       #{VALIDATING_BLANK_HDR}
 
@@ -380,11 +366,10 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html")).not_to include("Submitters is missing")
+    expect(diagnostics).not_to include("Submitters is missing")
   end
 
   it "warns of missing executive summary in engineering report" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -394,7 +379,7 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Executive Summary required for Engineering Reports!")
 
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
@@ -408,12 +393,11 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .not_to include("Executive Summary required for Engineering Reports!")
   end
 
   it "warns of missing executive summary outside of engineering report" do
-    FileUtils.rm_f "test.err.html"
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
       = Document title
       Author
@@ -422,7 +406,7 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .not_to include("Executive Summary only allowed for Engineering Reports!")
 
     Asciidoctor.convert(<<~INPUT, *OPTIONS)
@@ -435,7 +419,7 @@ RSpec.describe Metanorma::Ogc do
 
       Paragraph
     INPUT
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include("Executive Summary only allowed for Engineering Reports!")
   end
 
@@ -451,7 +435,7 @@ RSpec.describe Metanorma::Ogc do
     INPUT
     # leptris (unlike Jing) drops the attribute diagnostic when the element
     # is also position-invalid: leptris#1704
-    expect(File.read("test.err.html"))
+    expect(diagnostics)
       .to include('element "p" not allowed anywhere')
   end
 end

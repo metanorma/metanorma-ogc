@@ -7,16 +7,16 @@ logoloc = File.expand_path(
 
 logo_2026_svg = File.read(File.join(logoloc, "Logos_2026", "1_Blue_Logos",
                                     "OGC-new-logo.svg"))
-  #.sub("<svg ", '<svg preserveaspectratio="xMidYMin slice" ')
+  .sub("preserveaspectratio=", "preserveAspectRatio=")
 logo_2026_white_svg = File.read(File.join(logoloc, "Logos_2026",
                                           "3_Reverse_Logos", "OGC-new-logo-white.svg"))
-  #.sub("<svg ", '<svg preserveaspectratio="xMidYMin slice" ')
+  .sub("preserveaspectratio=", "preserveAspectRatio=")
 logo_2026_png = File.join(logoloc, "Logos_2026", "1_Blue_Logos",
                           "OGC-new-logo.png")
 logo_2022_svg = File.read(File.join(logoloc, "logo.2021.svg"))
-  .sub("<svg ", '<svg preserveaspectratio="xMidYMin slice" ')
+  .sub("<svg ", '<svg preserveAspectRatio="xMidYMin slice" ')
 logo_2022_white_svg = File.read(File.join(logoloc, "logo.2021-white.svg"))
-  .sub("<svg ", '<svg preserveaspectratio="xMidYMin slice" ')
+  .sub("<svg ", '<svg preserveAspectRatio="xMidYMin slice" ')
 logo_2022_png = File.join(logoloc, "logo.2021.png")
 logo_2018_png = File.join(logoloc, "logo.2018.png")
 logo_2018_white_png = File.join(logoloc, "logo.2018-white.png")

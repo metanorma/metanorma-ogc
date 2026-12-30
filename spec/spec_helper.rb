@@ -4,6 +4,7 @@ SimpleCov.start do
 end
 
 require "bundler/setup"
+require "nokogiri"
 require "metanorma-ogc"
 require "rspec/matchers"
 require "canon/rspec_matchers"

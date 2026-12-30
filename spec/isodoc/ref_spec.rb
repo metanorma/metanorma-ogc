@@ -531,7 +531,7 @@ RSpec.describe IsoDoc::Ogc do
                    </formattedref>
                    <docidentifier type="ICC">ICC 167</docidentifier>
                    <docidentifier scope="biblio-tag">ICC 167</docidentifier>
-                   <note type="display" original-id="_745d170b-10cd-c7c7-dbfa-571e2502cc8a" id="_">
+                   <note type="display" original-id="_efce500d-3498-03f8-7f6a-bda400774965" id="_">
                       <p>This is an annotation of ISO 20483:2013-2014</p>
                    </note>
                 </bibitem>
@@ -833,10 +833,10 @@ RSpec.describe IsoDoc::Ogc do
                          <name>ISSN Publishers</name>
                       </organization>
                    </contributor>
-                   <note type="display" original-id="_562274cb-5665-d21c-4c7a-049dab97ef74" id="_">
+                   <note type="display" original-id="_30ee7901-cf91-b34a-d187-54df347dc010" id="_">
                       <p>This is an annotation of document ISSN.</p>
                    </note>
-                   <note type="display" original-id="_c19e35fa-96d4-9ed7-4a19-e04509c06ca1" id="_">
+                   <note type="display" original-id="_7390df97-3a4e-89fe-ecd9-7e8d9c24c7c4" id="_">
                       <p>This is another annotation of document ISSN.</p>
                    </note>
                 </bibitem>
