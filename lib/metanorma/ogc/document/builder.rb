@@ -26,6 +26,8 @@ module Metanorma
         CORE = ::Ceradoc::CoreModel
 
         autoload :Bibdata, "#{__dir__}/builder/bibdata"
+        autoload :RequirementComponent,
+                 "#{__dir__}/builder/requirement_component"
 
         # OGC requirement-style blocks: the AsciiDoc role of an example
         # block selects the provision element.
@@ -242,6 +244,7 @@ module Metanorma
         # Every OGC table cell is vertically middle (Converter#table_cell);
         # the submitters table is unnumbered (Cleanup#insert_submitters).
         def table(node, path)
+          normalize_table_columns(node)
           result = super
           result.unnumbered = true if @in_submitters
           each_table_cell(result) { |cell| cell.valign = "middle" }
@@ -405,14 +408,14 @@ module Metanorma
           clause.type = type if type && !type.empty?
           anchor = authored_anchor(node)
           clause.anchor = anchor if anchor
-          clause.title = title_element(section_title(node))
+          clause.title = title_element(node)
           add_section_children(clause, node, path, obligation: clause.obligation)
           clause
         end
 
         def build_content_section(node, path, klass)
           section = klass.new(id: "_#{Metanorma::Utils.random_uuid}")
-          section.title = title_element(section_title(node))
+          section.title = title_element(node)
           add_section_children(section, node, path, obligation: nil)
           section
         end
@@ -422,7 +425,7 @@ module Metanorma
           anchor = authored_anchor(node)
           annex.anchor = anchor if anchor
           annex.obligation = section_obligation(node, default: "informative")
-          annex.title = title_element(section_title(node))
+          annex.title = title_element(node)
           if terms_title?(node)
             @terms_annex = annex
             add_terms_annex_content(annex, node, path)
@@ -512,6 +515,22 @@ module Metanorma
         # a title is Ceradoc's to resolve; the CoreModel title carries text
         # only here.
         def title_element(text)
+          if text.is_a?(CORE::SectionElement) ||
+              text.is_a?(CORE::HeaderElement)
+            node = text
+            title_children = Array(node.title_children)
+            unless title_children.empty?
+              title = C::Inline::TitleWithAnnotationElement.new(
+                id: "_#{Metanorma::Utils.random_uuid}",
+              )
+              inline_content(title, node, "document/title",
+                             children: title_children)
+              return title
+            end
+            text = section_title(node)
+          elsif text.is_a?(CORE::Bibliography)
+            text = section_title(text)
+          end
           value = text.to_s
           return nil if value.empty?
 
@@ -672,6 +691,67 @@ module Metanorma
           para
         end
 
+        # The OGC source tables carry their cell style and relative column
+        # widths in the `[cols="..."]` attribute (`2a,6a`, `1h,4a`,
+        # `15a,20a,60a`). The source front end keeps the column spec on the
+        # table but applies neither the column cell style nor the percentage
+        # width the legacy table builder emits; `table` applies both before
+        # the shared table builder runs.
+        def normalize_table_columns(node)
+          cols = Array(node.cols)
+          return if cols.empty?
+
+          apply_column_cell_styles(node, cols)
+          widths = column_width_percentages(cols)
+          node.cols = widths if widths
+        end
+
+        def apply_column_cell_styles(node, cols)
+          styles = cols.map { |spec| column_cell_style(spec) }
+          return if styles.compact.empty?
+
+          Array(node.rows).each do |row|
+            next if row.header
+
+            Array(row.cells).each_with_index do |cell, index|
+              next if cell.header || !cell.style.to_s.empty?
+
+              style = styles[index]
+              cell.style = (style == "a" ? "asciidoc" : style) if style
+            end
+          end
+        end
+
+        def column_cell_style(spec)
+          spec.to_s[/[a-z]/]
+        end
+
+        def column_width_percentages(cols)
+          numbers = cols.map { |spec| column_width_number(spec) }
+          return if numbers.any?(&:nil?) || numbers.sum <= 0
+
+          total = numbers.sum.to_f
+          used = 0.0
+          numbers.each_with_index.map do |number, index|
+            if index == numbers.size - 1
+              "#{format_percent(100.0 - used)}%"
+            else
+              percent = (number * 100.0 / total).truncate(4)
+              used += percent
+              "#{format_percent(percent)}%"
+            end
+          end
+        end
+
+        def column_width_number(spec)
+          text = spec.to_s[/\A\d+(?:\.\d+)?/]
+          text && text.to_f
+        end
+
+        def format_percent(value)
+          value.to_s.sub(/\.?0+\z/, "")
+        end
+
         def block(parent, node, path)
           if requirement_block?(node)
             add_requirement(parent, node, path)
@@ -699,10 +779,23 @@ module Metanorma
           return false unless node.is_a?(CORE::ExampleBlock) ||
             node.is_a?(CORE::OpenBlock)
 
+          role = element_attr(node, "role").to_s
+          return true if role.split(/\s+/).include?("component")
+
           node.block_semantic_type.to_s == ".component" ||
             (node.block_semantic_type.to_s.empty? &&
              !element_attr(node, "class").nil? &&
              node.is_a?(CORE::OpenBlock))
+        end
+
+        # A component block outside a requirement: no requirement model to
+        # attach it to, so its blocks stand in its place.
+        def add_component(parent, node, path)
+          Array(node.children).each_with_index do |child, index|
+            next if comment?(child)
+
+            block(parent, child, "#{path}/component/#{index}")
+          end
         end
 
         # An OGC `[.definition]` block outside a term entry (a glossary
@@ -826,11 +919,37 @@ module Metanorma
         end
 
         def add_requirement_content(model, child, path)
-          if component_block?(child)
+          if (inherits = inherit_inlines(child)).any?
+            inherits.each_with_index do |inherit, index|
+              inherit_model = B::RequirementInherit.new
+              inline_content(inherit_model, inherit,
+                             "#{path}/inherit/#{index}")
+              append(model, "inherit", inherit_model)
+            end
+          elsif component_block?(child)
             add_requirement_component(model, child, path)
           else
             add_description_block(model, child, path)
           end
+        end
+
+        # A requirement's `inherit:[...]` lines: the Ceradoc CoreModel
+        # carries them as typed inline nodes in one paragraph (consecutive
+        # lines join into one paragraph); each node's content is text or a
+        # cross-reference to the inherited clause.
+        def inherit_inlines(child)
+          return [] unless child.is_a?(CORE::ParagraphBlock)
+
+          inlines = Array(child.children).reject do |item|
+            item.is_a?(CORE::TextContent) && item.text.to_s.strip.empty?
+          end
+          return [] if inlines.empty?
+          return [] unless inlines.all? do |node|
+            node.is_a?(CORE::InlineElement) &&
+              node.resolve_format_type == "inherit"
+          end
+
+          inlines
         end
 
         def add_description_block(model, child, path)
@@ -848,8 +967,8 @@ module Metanorma
           Array(model.description).last
         end
 
-        def add_requirement_component(model, node, path)
-          component = B::RequirementComponent.new
+        def add_requirement_component(parent, node, path)
+          component = RequirementComponent.new
           class_attr = element_attr(node, "class") ||
             node.block_semantic_type.to_s.delete_prefix(".")
           component.class_attr = class_attr unless class_attr.to_s.empty?
@@ -858,9 +977,7 @@ module Metanorma
 
             at = "#{path}/children/#{index}"
             if component_block?(child)
-              # RequirementComponent has no nested component attribute;
-              # nested components are carried as siblings of this one.
-              add_requirement_component(model, child, at)
+              add_requirement_component(component, child, at)
             elsif child.is_a?(CORE::ExampleBlock) &&
                 child.block_semantic_type.to_s.empty? &&
                 child.children.to_a.empty? && child.content.to_s.strip == "===="
@@ -869,7 +986,7 @@ module Metanorma
               block(component, child, at)
             end
           end
-          append(model, "component", component)
+          append(parent, "component", component)
         end
 
         # ---- terms ---------------------------------------------------------
@@ -883,7 +1000,7 @@ module Metanorma
           anchor = authored_anchor(node)
           clause.anchor = anchor if anchor
           names = terms_auto_names(node)
-          clause.title = title_element(names[:clause] || section_title(node))
+          clause.title = title_element(names[:clause] || node)
           add_terms_boilerplate(clause, node)
           add_section_children(clause, node, path,
                                obligation: clause.obligation,
@@ -917,7 +1034,7 @@ module Metanorma
             id: "_#{Metanorma::Utils.random_uuid}",
             obligation: section_obligation(node),
           )
-          terms.title = title_element(title || section_title(node))
+          terms.title = title_element(title || node)
           Array(node.children).each_with_index do |child, index|
             next if comment?(child)
 
@@ -939,7 +1056,7 @@ module Metanorma
           type = definitions_type(node)
           definitions.type = type if type
           definitions.title = title_element(
-            title || definitions_label(type) || section_title(node)
+            title || definitions_label(type) || node
           )
           previous = @in_definitions
           @in_definitions = true
@@ -1219,7 +1336,7 @@ module Metanorma
             obligation: "informative",
           )
           section.title = title_element(
-            document_label("normref") || section_title(node)
+            document_label("normref") || node
           )
           section.references = Array(node.entries).each_with_index.map do |entry, i|
             track_refid(entry.anchor_name)
