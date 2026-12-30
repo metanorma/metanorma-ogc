@@ -17,7 +17,8 @@ module IsoDoc
         end
 
         def apply(document)
-          document.css("image[src^='data:']").each_with_index do |image, i|
+          Selectors.css(document, "image[src^='data:']")
+            .each_with_index do |image, i|
             type, data = image["src"].match(EMBEDDED)&.captures
             next unless type
 

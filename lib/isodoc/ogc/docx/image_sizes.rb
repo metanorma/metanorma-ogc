@@ -24,7 +24,8 @@ module IsoDoc
         end
 
         def apply(document)
-          document.css("image[width], image[height]").each do |image|
+          Selectors.css(document, "image[width], image[height]")
+            .each do |image|
             size = [pixels(image["width"]), pixels(image["height"])]
             size = fill(size, image["src"]) unless size.all?
             size ? resize(image, *size) : clear(image)

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../init"
+require "moxml"
 
 module IsoDoc
   module Ogc
@@ -9,8 +10,7 @@ module IsoDoc
         attr_reader :meta
 
         def initialize(xml)
-          document = Nokogiri::XML(xml, &:huge)
-          document.root.default_namespace = ""
+          document = Moxml.new.parse(xml, strict: false)
           @host = XrefHost.new({})
           @host.docxml_var_init(document)
           @host.convert_i18n_init(document)
@@ -94,7 +94,7 @@ module IsoDoc
         def title_page
           filename = "word_ogc_titlepage#{'_wp' if white_paper?}.html"
           template = File.read(File.join(__dir__, "../html", filename))
-          Nokogiri::HTML.fragment(@host.populate_template(template))
+          Moxml.new.parse_html(@host.populate_template(template))
         end
 
         def style(node)

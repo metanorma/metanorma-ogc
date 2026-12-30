@@ -3,6 +3,7 @@ require "metanorma-standoc"
 require "metanorma/plugin/openapi"
 require "fileutils"
 require "date"
+require "moxml"
 require_relative "front"
 require_relative "sections"
 
@@ -178,14 +179,14 @@ module Metanorma
 
       # preempt subdoctype warning
       def adoc2xml(text, flavour)
-        Nokogiri::XML(text).root and return text
+        xml_root(text) and return text
         c = isolated_asciidoctor_convert(
           "= X\nA\n:semantic-metadata-headless: true\n" \
           ":novalid:\n:docsubtype: implementation\n" \
           ":doctype: standard\n\n#{text}\n",
           backend: flavour, header_footer: true,
         )
-        Nokogiri::XML(c).at("//xmlns:sections")
+        Moxml.parse(c).at("//xmlns:sections")
       end
     end
   end
