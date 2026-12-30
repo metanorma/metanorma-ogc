@@ -27,10 +27,21 @@ module IsoDoc
             @image_files = ImageFiles.new(directory)
             super(input, output)
           end
+        ensure
+          @presentation = nil
+          @cover = nil
+          @style_mapping = nil
+          @image_files = nil
         end
 
-        def convert_model(*)
-          raise NotImplementedError, "OGC DOCX requires presentation XML"
+        # The ISO adapter's #convert parses the XML and calls this. Called
+        # on its own it has no XML to read the OGC cover from.
+        def convert_model(model, output_path, **)
+          unless @presentation
+            raise NotImplementedError, "OGC DOCX requires presentation XML"
+          end
+
+          super
         end
 
         private

@@ -5,19 +5,15 @@ require "vectory"
 module IsoDoc
   module Ogc
     module Docx
-      # Presentation XML gives image sizes as in HTML, in pixels. The ISO
-      # renderers read a plain number as twips for a figure and as EMU for an
-      # inline image, so a figure 700 pixels wide came out 35 points wide.
-      # Convert the sizes to what they read, and fit them on the page.
+      # Fit images to the page in pixels. Use explicit px units because ISO
+      # reads bare numbers as pixels for figures and EMU for inline images.
       class ImageSizes
         # Pixels in one unit, at 96 pixels to the inch.
         UNITS = { "" => 1, "px" => 1, "pt" => 96 / 72.0, "in" => 96,
                   "cm" => 96 / 2.54, "mm" => 96 / 25.4 }.freeze
         TWIPS = 15
-        EMU = 9525
         # Twips. Leaves room on the page for a caption.
         MAX_HEIGHT = 11_000
-        INLINE = %w[p td th].freeze
 
         def initialize(max_width)
           @max_width = max_width
@@ -35,9 +31,9 @@ module IsoDoc
         private
 
         def resize(image, width, height)
-          factor = scale(width, height) * (inline?(image) ? EMU : TWIPS)
-          image["width"] = (width * factor).round.to_s
-          image["height"] = (height * factor).round.to_s
+          factor = scale(width, height)
+          image["width"] = "#{width * factor}px"
+          image["height"] = "#{height * factor}px"
         end
 
         def scale(width, height)
@@ -52,8 +48,7 @@ module IsoDoc
           number.to_f * UNITS[unit]
         end
 
-        # A side that is "auto" follows the shape of the picture. ISO draws it
-        # 10 points long, or reads the size of the picture from PNG files only.
+        # A side that is "auto" follows the shape of the picture.
         def fill((width, height), path)
           across, down = real_size(path)
           return unless across && down
@@ -71,11 +66,6 @@ module IsoDoc
         def clear(image)
           image.delete("width")
           image.delete("height")
-        end
-
-        def inline?(image)
-          image.ancestors.any? { |node| INLINE.include?(node.name) } &&
-            image.parent.name != "figure"
         end
       end
     end

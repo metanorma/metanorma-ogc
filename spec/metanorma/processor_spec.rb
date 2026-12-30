@@ -77,11 +77,13 @@ RSpec.describe Metanorma::Ogc::Processor do
       end
     end
 
-    it "supports ISO releases that preserve all blocks in terms sections" do
+    it "requires ISO's generated header parts and pixel-based figure sizes" do
       gem = Gem.loaded_specs.fetch("metanorma-ogc")
       iso = gem.runtime_dependencies.find { |dep| dep.name == "metanorma-iso" }
-      expect(iso.requirement).to be_satisfied_by(Gem::Version.new("3.5.73"))
-      expect(iso.requirement).to be_satisfied_by(Gem::Version.new("3.5.74"))
+      expect(iso.requirement).to be_satisfied_by(Gem::Version.new("3.5.75"))
+      expect(iso.requirement).to be_satisfied_by(Gem::Version.new("3.5.76"))
+      expect(iso.requirement).not_to be_satisfied_by(Gem::Version.new("3.5.74"))
+      expect(iso.requirement).not_to be_satisfied_by(Gem::Version.new("3.5.73"))
       expect(iso.requirement).not_to be_satisfied_by(Gem::Version.new("3.5.72"))
       expect(iso.requirement).not_to be_satisfied_by(Gem::Version.new("3.4.2"))
     end

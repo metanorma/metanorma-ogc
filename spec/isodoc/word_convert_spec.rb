@@ -734,4 +734,30 @@ RSpec.describe IsoDoc::Ogc do
     expect(rows[2].at(".//shd/@fill").text).to eq("C9C9C9")
     expect(table.at(".//bookmarkStart/@name").text).to eq("A1")
   end
+
+  context "when reusing a DOCX adapter" do
+    let(:adapter) do
+      require "isodoc/ogc/docx/adapter"
+      IsoDoc::Ogc::Docx::Adapter.new
+    end
+    let(:model) { Metanorma::Iso::Document::Root.from_xml(presentation("white-paper")) }
+
+    it "rejects a standalone model after a successful conversion" do
+      Dir.mktmpdir do |dir|
+        adapter.convert(presentation("standard"), File.join(dir, "first.docx"))
+        expect { adapter.convert_model(model, File.join(dir, "second.docx")) }
+          .to raise_error(NotImplementedError, "OGC DOCX requires presentation XML")
+      end
+    end
+
+    it "rejects a standalone model after a failed conversion" do
+      Dir.mktmpdir do |dir|
+        allow(adapter).to receive(:save_document).and_raise(IOError, "save failed")
+        expect { adapter.convert(presentation("standard"), File.join(dir, "first.docx")) }
+          .to raise_error(IOError, "save failed")
+        expect { adapter.convert_model(model, File.join(dir, "second.docx")) }
+          .to raise_error(NotImplementedError, "OGC DOCX requires presentation XML")
+      end
+    end
+  end
 end

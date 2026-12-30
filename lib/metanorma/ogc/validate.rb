@@ -101,7 +101,7 @@ module Metanorma
 
       def sections_sequence_validate(root)
         STANDARDTYPE.include?(@doctype) or return
-        names = root.xpath("//sections/* | //bibliography/*")
+        names = root.xpath("//sections/* | //bibliography/*").to_a
         names = seqcheck(names, SEQ[0][:msg], SEQ[0][:val])
         names = seqcheck(names, SEQ[1][:msg], SEQ[1][:val])
         names = seqcheck(names, SEQ[2][:msg], SEQ[2][:val])

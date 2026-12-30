@@ -151,7 +151,7 @@ module IsoDoc
         def references(doc, cover: false)
           part_types(cover).to_h do |kind, type|
             index = doc.model.header_footer_parts.of_kind(kind).size
-            [:"#{kind}_#{type}", blank_cover_part(doc, kind, index).r_id]
+            [:"#{kind}_#{type}", generated_part(doc, kind, index).r_id]
           end
         end
 
