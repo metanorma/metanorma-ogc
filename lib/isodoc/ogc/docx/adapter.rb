@@ -3,6 +3,7 @@
 require "tmpdir"
 require "isodoc/iso/docx"
 require "metanorma/docx"
+require_relative "selectors"
 require_relative "cover"
 require_relative "layout"
 require_relative "styles"

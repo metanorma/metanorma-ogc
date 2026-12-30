@@ -29,7 +29,7 @@ module IsoDoc
           xml = source.to_s
           xml = File.read(xml, encoding: "UTF-8") if File.file?(xml)
           @cover = Cover.new(xml)
-          @document = Nokogiri::XML(xml, &:huge)
+          @document = Moxml.new.parse(xml, strict: false)
           image_files.apply(@document)
           prepare
           prune_reference_twins
@@ -37,13 +37,14 @@ module IsoDoc
         end
 
         def to_xml
-          @document.to_xml(save_with: Nokogiri::XML::Node::SaveOptions::AS_XML)
+          @document.to_xml
         end
 
         # How many heading levels the contents of the Word file lists.
         def contents_levels
           level = %w[doc-toc-heading-levels toc-heading-levels]
-            .filter_map { |name| @document.at_css(name)&.text }.first.to_i
+            .filter_map { |name| Selectors.at_css(@document, name)&.text }
+            .first.to_i
           level.positive? ? level : 2
         end
 
@@ -59,18 +60,18 @@ module IsoDoc
         end
 
         def prepare_lists
-          @document.css("ul > li > fmt-name").each do |label|
-            (label.at_css("semx") || label).content = DASH
+          Selectors.css(@document, "ul > li > fmt-name").each do |label|
+            (Selectors.at_css(label, "semx") || label).content = DASH
           end
         end
 
         # The contents list an annex as "Annex A (normative) Title". The title
         # made for the contents leaves out the obligation.
         def prepare_annex_titles
-          @document.css("annex").each do |annex|
-            obligation = annex.at_css("> fmt-title .fmt-obligation")
-            label = annex.at_css(
-              "> variant-title[type='toc'] .fmt-caption-label",
+          Selectors.css(@document, "annex").each do |annex|
+            obligation = Selectors.at_css(annex, "> fmt-title .fmt-obligation")
+            label = Selectors.at_css(
+              annex, "> variant-title[type='toc'] .fmt-caption-label"
             )
             label.add_child(" #{obligation.text}") if obligation && label
           end
@@ -78,14 +79,14 @@ module IsoDoc
 
         # A term's number and its first name share a line: "4.1. dataset".
         def prepare_terms
-          @document.css("term").each do |term|
-            number = term.at_css("> fmt-name")
-            name = term.at_css("> fmt-preferred > p")
+          Selectors.css(@document, "term").each do |term|
+            number = Selectors.at_css(term, "> fmt-name")
+            name = Selectors.at_css(term, "> fmt-preferred > p")
             next unless number && name
 
             # The model of fmt-name keeps inline formatting in semx only.
             number.add_child("\u00a0<semx element='preferred'/>")
-            number.last_element_child.children = name.children
+            number.elements.last.children = name.children
             name.remove
             drop_empty_names(term)
           end
@@ -93,18 +94,18 @@ module IsoDoc
 
         # ISO would fall back to the names without formatting.
         def drop_empty_names(term)
-          return if term.at_css("> fmt-preferred > *")
+          return if Selectors.at_css(term, "> fmt-preferred > *")
 
-          term.css("> fmt-preferred").remove
-          term.css("> preferred").remove
+          Selectors.css(term, "> fmt-preferred").remove
+          Selectors.css(term, "> preferred").remove
         end
 
         # A citation can carry both semantic text and a rendered hyperlink.
         # Keep the latter exactly once, including its inline formatting.
         def prune_reference_twins
           selector = %w[eref origin xref].map { |tag| "semx[element='#{tag}']" }
-          @document.css(*selector).each do |wrapper|
-            link = wrapper.at_css("fmt-xref")
+          Selectors.css(@document, *selector).each do |wrapper|
+            link = Selectors.at_css(wrapper, "fmt-xref")
             next unless link && !link.text.empty?
 
             prune_original(wrapper, link.text)
@@ -119,23 +120,33 @@ module IsoDoc
 
           # Locality metadata is part of the semantic citation only.
           visible = original.dup
-          visible.css("localityStack").remove
+          Selectors.css(visible, "localityStack").remove
           original.remove if visible.text == text
         end
 
         def prepare_front_matter
           sections = "preface > acknowledgements, preface > executivesummary"
-          @document.css(sections).each { |node| node.name = "clause" }
-          @document.at_css("copyright-statement > clause:first-child")
-            &.css("p:not([class])")&.each { |node| node["align"] = "center" }
+          Selectors.css(@document, sections).each do |node|
+            node.name = "clause"
+          end
+          clause = Selectors.at_css(
+            @document, "copyright-statement > clause:first-child"
+          )
+          if clause
+            Selectors.css(clause, "p:not([class])").each do |node|
+              node["align"] = "center"
+            end
+          end
           order_boilerplate
           style_license
         end
 
         # The title page has the legal notice above the license agreement.
         def order_boilerplate
-          license = @document.at_css("boilerplate > license-statement")
-          legal = @document.at_css("boilerplate > legal-statement")
+          license = Selectors.at_css(
+            @document, "boilerplate > license-statement"
+          )
+          legal = Selectors.at_css(@document, "boilerplate > legal-statement")
           license.add_previous_sibling(legal) if license && legal
         end
 
@@ -144,13 +155,15 @@ module IsoDoc
           if cover.white_paper?
             selectors.push("copyright-statement", "legal-statement")
           end
-          @document.css(selectors.join(", ")).each do |statement|
-            statement.css("p:not([class])").each { |p| p["class"] = "license" }
+          Selectors.css(@document, selectors.join(", ")).each do |statement|
+            Selectors.css(statement, "p:not([class])").each do |p|
+              p["class"] = "license"
+            end
           end
         end
 
         def prepare_provisions
-          @document.css(PROVISIONS).each do |node|
+          Selectors.css(@document, PROVISIONS).each do |node|
             node.parent.replace(node.children)
           end
           prepare_tables
@@ -158,7 +171,7 @@ module IsoDoc
 
         def prepare_tables
           @tests = Set.new
-          @document.css(CAPTIONS["recommendation"]).each do |table|
+          Selectors.css(@document, CAPTIONS["recommendation"]).each do |table|
             unwrap_descriptions(table)
             @tests << table["id"] if table["type"] == "recommendtest"
             table["width"] = "100%"
@@ -168,15 +181,17 @@ module IsoDoc
         # ISO treats semx as inline. A provision description can also contain
         # lists and source code, which must reach the cell's block renderers.
         def unwrap_descriptions(table)
-          table.css("td > semx[element='description']").each do |node|
-            next unless node.at_css("ul, ol, dl, sourcecode")
+          Selectors.css(table, "td > semx[element='description']")
+            .each do |node|
+            next unless Selectors.at_css(node, "ul, ol, dl, sourcecode")
 
             node.replace(node.children)
           end
         end
 
         def caption_lists
-          @document.css("metanorma-extension toc").filter_map do |toc|
+          Selectors.css(@document, "metanorma-extension toc")
+            .filter_map do |toc|
             type = toc["type"]
             next unless CAPTIONS.key?(type)
 
@@ -185,10 +200,10 @@ module IsoDoc
         end
 
         def captions(type)
-          nodes = @document.css("#{CAPTIONS.fetch(type)}[id]")
+          nodes = Selectors.css(@document, "#{CAPTIONS.fetch(type)}[id]")
           if type == "recommendation"
             nodes = nodes.sort_by.with_index do |node, i|
-              label = node.at_css(".fmt-element-name")&.text
+              label = Selectors.at_css(node, ".fmt-element-name")&.text
               [ORDER.index(label) || ORDER.size, i]
             end
           end
@@ -197,14 +212,14 @@ module IsoDoc
 
         def caption(node, type)
           name = if type == "recommendation"
-                   node.at_css("thead p")
+                   Selectors.at_css(node, "thead p")
                  else
                    node.at_xpath("./*[local-name()='fmt-name']")
                  end
           return unless name
 
           copy = name.dup
-          copy.css("fn").remove
+          Selectors.css(copy, "fn").remove
           [node["anchor"] || node["id"], copy.text.split.join(" ")]
         end
       end
