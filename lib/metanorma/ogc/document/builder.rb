@@ -1445,11 +1445,14 @@ module Metanorma
             next if items.size < 2
 
             references.references = items.sort_by { |item| ogc_biblio_key(item) }
-            renumber_bibliography(references.references)
+            renumber_section_bibliography(references.references)
           end
         end
 
-        def renumber_bibliography(items)
+        # Renumber one references section's items. Named apart from the
+        # document-wide renumber_bibliography cleanup the shared builder
+        # runs after build_body.
+        def renumber_section_bibliography(items)
           counter = 0
           items.each do |item|
             counter += 1
