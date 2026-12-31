@@ -315,7 +315,12 @@ module Metanorma
           if (node, path = items[:abstract])
             abstract = build_content_section(node, path, S::Abstract)
             append(root.preface, "abstract", abstract)
-            attach_bibdata_abstract(root, abstract)
+            # The legacy make_abstract copies the abstract before the
+            # smartquotes cleanup, which skips bibdata entirely.
+            bib_abstract = with_smartquotes_disabled do
+              build_content_section(node, path, S::Abstract)
+            end
+            attach_bibdata_abstract(root, bib_abstract)
           end
           if (node, path = items[:foreword])
             foreword = build_content_section(node, path, S::Foreword)
@@ -392,16 +397,41 @@ module Metanorma
         # without ids, copied into the bibliographic record (Standoc
         # Cleanup#make_abstract).
         def attach_bibdata_abstract(root, abstract)
-          paragraphs = Array(abstract.paragraphs)
-          return if paragraphs.empty? || !root.bibdata
+          blocks = abstract_ordered_blocks(abstract)
+          blocks = Array(abstract.paragraphs) if blocks.empty?
+          return if blocks.empty? || !root.bibdata
 
-          content = paragraphs.map do |para|
-            para.to_xml(declaration: false)
+          content = blocks.map do |block|
+            block.to_xml(declaration: false)
           end.join("\n")
-          content = content.gsub(/ id="[^"]*"/, "")
+          content = content.gsub(/\s(?:id|anchor)="[^"]*"/, "")
           root.bibdata.abstract = [
             ::Relaton::Bib::Abstract.new(content: content),
           ]
+        end
+
+        # The abstract's block children in document order (paragraphs,
+        # lists, tables, ...), excluding the section title.
+        def abstract_ordered_blocks(abstract)
+          rules = abstract.class.mappings_for(:xml).elements.select(&:to)
+          by_name = rules.to_h { |rule| [rule.name.to_s, rule] }
+          counts = Hash.new(0)
+          Array(abstract.element_order).filter_map do |entry|
+            next unless entry.respond_to?(:element?) && entry.element?
+
+            rule = by_name[entry.name.to_s] or next
+            definition = abstract.class.attributes[rule.to]
+            value = abstract.public_send(rule.to)
+            if definition&.collection?
+              value = Array(value)[counts[rule]]
+              counts[rule] += 1
+            else
+              next if counts[rule].positive?
+
+              counts[rule] += 1
+            end
+            value
+          end
         end
 
         def build_clause(node, path, type: nil, obligation: nil,

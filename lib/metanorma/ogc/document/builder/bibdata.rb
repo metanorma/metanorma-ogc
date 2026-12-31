@@ -77,13 +77,17 @@ module Metanorma
           # ---- titles ----
 
           def titles
-            text = @document&.title.to_s
+            text = attr("title").to_s
             if text.empty?
-              text = attr("title") ||
-                attr("title-main-#{language}").to_s
+              text = @document&.title.to_s
+            end
+            if text.empty?
+              text = attr("title-main-#{language}").to_s
             end
             return [] if text.empty?
 
+            text = ::Metanorma::Document::Builder::Source::AsciiDoc
+              .replacements(text)
             [B::Title.new(type: "main", content: text,
                           language: language)]
           end
@@ -187,11 +191,17 @@ module Metanorma
             )
           end
 
-          # `:role_N:` names the Nth contributor's role; the first also
-          # answers to `:role_1:`.
+          # `:role_N:` names the Nth contributor's role (overriding the
+          # base `:role:`, which applies to every personal contributor);
+          # the first also answers to `:role_1:`.
           def declared_role(suffix)
             value = attr("role#{suffix}")
-            value = attr("role_1") if (value.nil? || value.empty?) && suffix.empty?
+            if (value.nil? || value.empty?) && !suffix.empty?
+              value = attr("role")
+            end
+            if (value.nil? || value.empty?) && suffix.empty?
+              value = attr("role_1")
+            end
             value.nil? || value.empty? ? "author" : value.downcase
           end
 
@@ -350,9 +360,7 @@ module Metanorma
             return [] if value.nil? || value.empty?
 
             value.split(/,\s*/).map(&:strip).reject(&:empty?).map do |keyword|
-              B::Keyword.new(
-                vocab: [B::LocalizedString.new(content: keyword)],
-              )
+              ::Metanorma::Document::Relaton::Keyword.new(content: keyword)
             end
           end
 
