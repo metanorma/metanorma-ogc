@@ -11,7 +11,7 @@ module Metanorma
       def initialize # rubocop:disable Lint/MissingSuper
         @short = :ogc
         @input_format = :asciidoc
-        @asciidoctor_backend = :ogc
+        @converter_backend = :ogc
       end
 
       def output_formats
