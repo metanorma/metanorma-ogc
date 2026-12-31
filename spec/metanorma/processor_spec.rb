@@ -98,7 +98,7 @@ RSpec.describe Metanorma::Ogc::Processor do
 
     it "uses the ISO-based OGC adapter for standalone conversion" do
       adapter = spy_on_docx_adapter
-      expect(IsoDoc::Ogc::Docx::Adapter).to be < IsoDoc::Iso::Docx::Adapter
+      expect(IsoDoc::Ogc::Docx::Adapter).to be < Metanorma::Iso::Docx::Adapter
       converter = Metanorma::Ogc::Converter.new(:ogc, {}).doc_converter(nil)
       converter.convert("in.presentation.xml", nil, false, "out.docx")
       expect(adapter).to have_received(:convert)

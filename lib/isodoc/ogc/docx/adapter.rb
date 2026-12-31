@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "tmpdir"
-require "isodoc/iso/docx"
+require "metanorma/iso/docx"
 require "metanorma/docx"
 require_relative "selectors"
 require_relative "cover"
@@ -17,7 +17,7 @@ module IsoDoc
   module Ogc
     module Docx
       # Use ISO's ordered model and body renderers with OGC's own front matter.
-      class Adapter < IsoDoc::Iso::Docx::Adapter
+      class Adapter < Metanorma::Iso::Docx::Adapter
         def convert(input, output)
           output = output.to_s
           unless /\.docx\z/i.match?(output)
@@ -69,7 +69,7 @@ module IsoDoc
           # ISO drops repeated terms introductions and the lists after them.
           # OGC keeps every block in presentation order.
           @registry.register(Metanorma::Iso::Document::Sections::IsoTermsSection,
-                             new_renderer(IsoDoc::Iso::Docx::Renderers::ClauseRenderer))
+                             new_renderer(Metanorma::Iso::Docx::Renderers::ClauseRenderer))
           @registry.register(Metanorma::Iso::Document::Terms::IsoTerm,
                              new_renderer(Term))
           @registry.register(Metanorma::Document::Components::Tables::TableBlock,
@@ -128,7 +128,7 @@ module IsoDoc
         def apply_custom_xml(_doc); end
       end
 
-      class Preface < IsoDoc::Iso::Docx::PrefaceRenderer
+      class Preface < Metanorma::Iso::Docx::PrefaceRenderer
         include PrefaceOrder
 
         # The abstract starts a page after the contents, and OGC's preface,

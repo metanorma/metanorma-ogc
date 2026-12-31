@@ -30,7 +30,7 @@ module IsoDoc
         end
       end
 
-      class Contents < IsoDoc::Iso::Docx::TocBuilder
+      class Contents < Metanorma::Iso::Docx::TocBuilder
         include PrefaceOrder
 
         def initialize(*, levels:)
@@ -94,7 +94,7 @@ module IsoDoc
         end
       end
 
-      class Table < IsoDoc::Iso::Docx::Renderers::TableRenderer
+      class Table < Metanorma::Iso::Docx::Renderers::TableRenderer
         def initialize(tests:, **)
           super(**)
           @tests = tests
@@ -104,7 +104,7 @@ module IsoDoc
         # two tables in a row apart, which Word would join.
         def render(table, doc)
           super
-          nested = doc.is_a?(IsoDoc::Iso::Docx::Renderers::TableCellElement::CellTarget)
+          nested = doc.is_a?(Metanorma::Iso::Docx::Renderers::TableCellElement::CellTarget)
           doc << Uniword::Builder::ParagraphBuilder.new unless nested
         end
 
@@ -162,7 +162,7 @@ module IsoDoc
       # A definition list is a table without lines, unless it is the key of a
       # formula or figure. Its first column is as wide as the terms need, not
       # half of the page.
-      class DefinitionList < IsoDoc::Iso::Docx::Renderers::DefinitionListRenderer
+      class DefinitionList < Metanorma::Iso::Docx::Renderers::DefinitionListRenderer
         private
 
         def render_general(list, doc)
@@ -221,7 +221,7 @@ module IsoDoc
         end
       end
 
-      class Term < IsoDoc::Iso::Docx::Renderers::TermRenderer
+      class Term < Metanorma::Iso::Docx::Renderers::TermRenderer
         private
 
         # OGC marks deprecated terms with a trailing label in fmt-deprecates.

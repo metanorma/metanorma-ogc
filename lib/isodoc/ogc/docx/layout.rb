@@ -3,7 +3,7 @@
 module IsoDoc
   module Ogc
     module Docx
-      class StandardHeaderFooter < IsoDoc::Iso::Docx::HeaderFooterRenderer
+      class StandardHeaderFooter < Metanorma::Iso::Docx::HeaderFooterRenderer
         def render_header(part, text, parity: :odd)
           para = styled_paragraph("Header")
           align(para, parity == :odd ? "right" : "left")
@@ -44,7 +44,7 @@ module IsoDoc
         end
       end
 
-      class WhitePaperHeaderFooter < IsoDoc::Iso::Docx::HeaderFooterRenderer
+      class WhitePaperHeaderFooter < Metanorma::Iso::Docx::HeaderFooterRenderer
         def render_header(part, _text, **)
           part.paragraphs.replace([styled_paragraph("Header")])
         end
@@ -66,7 +66,7 @@ module IsoDoc
 
       # Named WordSection pages in ogc.scss and ogc_wp.scss override the
       # default page in wordstyle.scss. All measurements here are in twips.
-      class Layout < IsoDoc::Iso::Docx::SectionManager
+      class Layout < Metanorma::Iso::Docx::SectionManager
         STANDARD = { top: 794, right: 1077, bottom: 567, left: 1077,
                      header: 709, footer: 284, gutter: 0 }.freeze
         WHITE_PAPER = { top: 1440, right: 1440, bottom: 1440, left: 1440,
