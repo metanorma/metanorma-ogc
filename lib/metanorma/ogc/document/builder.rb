@@ -270,13 +270,15 @@ module Metanorma
             @preface_items[:abstract] = [node, path]
           when style == "preface"
             add_preface_section(node, path, title)
+          when %w[bibliography normative-references].include?(style)
+            add_bibliography(root, node, path)
           when style == "appendix"
             append(root, "annex", build_annex(node, path))
           when title.casecmp("submitters").zero? ||
                title.casecmp("contributors").zero?
             @submitters = [node, path]
           when terms_title?(node)
-            append(root.sections, "clause", build_terms_clause(node, path))
+            append(root.sections, "terms", build_terms_clause(node, path))
           else
             type = legacy_clause_type(node)
             if type == "security" && !engineering_report?
@@ -456,25 +458,46 @@ module Metanorma
           normalized_title(title) == "revision history"
         end
 
-        # The OGC glossary annex: the OGC terms_annex_parse wraps the terms
-        # subsections in a terms clause (the cleanup terms_terms_cleanup).
+        # The OGC glossary annex: the OGC terms_annex_parse places the terms
+        # directly in a terms element inside the annex, without a terms
+        # clause (the cleanup terms_terms_cleanup renames only a terms
+        # element that holds terms subsections and no term).
         def add_terms_annex_content(annex, node, path)
-          clause = S::ClauseSection.new(
+          terms = S::TermsSection.new(
             id: "_#{Metanorma::Utils.random_uuid}",
-            type: "terms",
-            obligation: "normative",
+            obligation: section_obligation(node, default: "normative"),
           )
+          add_terms_content(terms, node, path)
+          append(annex, "terms", terms)
+        end
+
+        # A terms section's children: direct term headings are terms; a
+        # definitions subsection is a definitions section; a heading with
+        # subsections is a nested terms section.
+        def add_terms_content(terms, node, path)
           Array(node.children).each_with_index do |child, index|
             next if comment?(child)
 
             at = "#{path}/children/#{index}"
             if child.is_a?(CORE::SectionElement)
-              append(clause, "terms", build_terms_section(child, at))
+              if definitions_title?(child)
+                append(terms, "definitions",
+                       build_definitions_section(child, at))
+              elsif term_entry_node?(child)
+                append(terms, "term", build_term(child, at))
+              else
+                append(terms, "terms", build_terms_section(child, at))
+              end
             else
-              block(clause, child, at)
+              block(terms, child, at)
             end
           end
-          append(annex, "clause", clause)
+        end
+
+        def term_entry_node?(node)
+          node.is_a?(CORE::SectionElement) &&
+            !terms_title?(node) && !definitions_title?(node) &&
+            !Array(node.children).any? { |c| c.is_a?(CORE::SectionElement) }
         end
 
         def add_section_children(parent, node, path, obligation:,
@@ -483,7 +506,12 @@ module Metanorma
             next if comment?(child)
 
             at = "#{path}/children/#{index}"
-            if child.is_a?(CORE::SectionElement)
+            if child.is_a?(CORE::SectionElement) &&
+                %w[bibliography normative-references].include?(
+                  section_style(child),
+                )
+              add_bibliography(@root, child, at)
+            elsif child.is_a?(CORE::SectionElement)
               append_section(parent, child, at, obligation,
                              terms_names: terms_names)
             elsif child.is_a?(CORE::Bibliography)
@@ -924,15 +952,37 @@ module Metanorma
         def add_requirement_content(model, child, path)
           if (inherits = inherit_inlines(child)).any?
             inherits.each_with_index do |inherit, index|
-              inherit_model = B::RequirementInherit.new
-              inline_content(inherit_model, inherit,
-                             "#{path}/inherit/#{index}")
+              inherit_model = build_inherit(inherit, "#{path}/inherit/#{index}")
               append(model, "inherit", inherit_model)
             end
+          elsif requirement_block?(child)
+            add_requirement(model, child, path)
           elsif component_block?(child)
             add_requirement_component(model, child, path)
           else
             add_description_block(model, child, path)
+          end
+        end
+
+        # The legacy requirement_identifier_cleanup replaces an `inherit`
+        # whose child is a link with the link's target text; the CoreModel
+        # carries `inherit:[http://...]` as a link inline element.
+        def build_inherit(inherit, path)
+          if (link = inherit_link(inherit))
+            return B::RequirementInherit.new(text: [link.target.to_s])
+          end
+
+          model = B::RequirementInherit.new
+          inline_content(model, inherit, path)
+          model
+        end
+
+        def inherit_link(inherit)
+          children = Array(inherit.children)
+          children = Array(inherit.nested_elements) if children.empty?
+          children.find do |child|
+            child.is_a?(CORE::InlineElement) &&
+              child.resolve_format_type == "link"
           end
         end
 
@@ -995,20 +1045,24 @@ module Metanorma
         # ---- terms ---------------------------------------------------------
 
         def build_terms_clause(node, path)
-          clause = S::ClauseSection.new(
+          terms = S::TermsSection.new(
             id: "_#{Metanorma::Utils.random_uuid}",
-            type: "terms",
             obligation: section_obligation(node),
           )
           anchor = authored_anchor(node)
-          clause.anchor = anchor if anchor
+          terms.anchor = anchor if anchor
           names = terms_auto_names(node)
-          clause.title = title_element(names[:clause] || node)
-          add_terms_boilerplate(clause, node)
-          add_section_children(clause, node, path,
-                               obligation: clause.obligation,
-                               terms_names: names)
-          clause
+          terms.title = title_element(names[:clause] || terms_clause_title(node))
+          add_terms_boilerplate(terms, node)
+          add_terms_content(terms, node, path)
+          terms
+        end
+
+        # The legacy section_names_terms_cleanup titles a terms section of
+        # the "Terms and definitions" family with the canonical terms label.
+        def terms_clause_title(node)
+          normalized_title(section_title(node)) == "terms and definitions" ?
+            (document_label("termsdef") || node) : node
         end
 
         # The terms boilerplate the legacy termdef_boilerplate_insert places
@@ -1016,8 +1070,9 @@ module Metanorma
         # clause carries terms and no termdocsource.
         def add_terms_boilerplate(clause, node)
           has_terms = Array(node.children).any? do |child|
-            child.is_a?(CORE::SectionElement) && terms_title?(child) &&
-              !definitions_title?(child)
+            term_entry_node?(child) ||
+              (child.is_a?(CORE::SectionElement) && terms_title?(child) &&
+                !definitions_title?(child))
           end
           return unless has_terms
 
@@ -1111,21 +1166,33 @@ module Metanorma
           sections.each do |section|
             next unless terms_title?(section) && !definitions_title?(section)
 
-            Array(section.children).each do |child|
-              next unless child.is_a?(CORE::SectionElement)
-              next unless terms_title?(child) && !definitions_title?(child)
+            register_terms_in(section)
+          end
+        end
 
-              Array(child.children).each do |term_node|
-                next unless term_node.is_a?(CORE::SectionElement)
+        # Every term entry under a terms section: direct term headings and
+        # the term headings of a terms subsection alike.
+        def register_terms_in(node)
+          Array(node.children).each do |child|
+            next unless child.is_a?(CORE::SectionElement)
+            next if definitions_title?(child)
 
-                name = section_title(term_node)
-                anchor = authored_anchor(term_node) ||
-                  unique_anchor("term", name)
-                @preterm_anchors[term_node] = anchor
-                register_term_designation(name, anchor, designation: name)
-              end
+            if terms_title?(child) ||
+                Array(child.children).any? { |c| c.is_a?(CORE::SectionElement) }
+              register_terms_in(child)
+            else
+              register_term(child)
             end
           end
+        end
+
+        def register_term(term_node)
+          return if @preterm_anchors.key?(term_node)
+
+          name = section_title(term_node)
+          anchor = authored_anchor(term_node) || unique_anchor("term", name)
+          @preterm_anchors[term_node] = anchor
+          register_term_designation(name, anchor, designation: name)
         end
 
         def collect_sections(nodes, result)
@@ -1163,6 +1230,7 @@ module Metanorma
           direct = []
           definitions = []
           notes = []
+          examples = []
           sources = []
           flush = lambda do
             next if direct.empty?
@@ -1184,6 +1252,9 @@ module Metanorma
             elsif term_note_block?(child)
               flush.call
               notes << build_term_note(child, at)
+            elsif term_example_block?(child)
+              flush.call
+              examples << build_term_example(child, at)
             elsif definition_open_block?(child)
               flush.call
               definitions << build_term_definition(child, at)
@@ -1195,6 +1266,7 @@ module Metanorma
           term.preferred = [preferred_designation(name)]
           term.definition = definitions unless definitions.empty?
           term.note = notes unless notes.empty?
+          term.example = examples unless examples.empty?
           term.source = sources unless sources.empty?
         end
 
@@ -1317,6 +1389,32 @@ module Metanorma
           note
         end
 
+        def term_example_block?(node)
+          return false unless node.is_a?(CORE::ParagraphBlock) ||
+            node.is_a?(CORE::ExampleBlock)
+
+          node.attr("style").to_s.strip == "example"
+        end
+
+        def build_term_example(node, path)
+          example = T::TermExample.new(id: id(node, path))
+          if node.is_a?(CORE::ParagraphBlock)
+            append(example, "p",
+                   paragraph(node, "#{path}/p", authored: false))
+            return example
+          end
+          children = Array(node.children)
+          if children.empty? || children.all? { |c| inline_child?(c) }
+            append(example, "p",
+                   paragraph(node, "#{path}/p", authored: false))
+          else
+            children.each_with_index do |child, index|
+              block(example, child, "#{path}/#{index}")
+            end
+          end
+          example
+        end
+
         def build_term_definition(node, path)
           definition = T::TermDefinition.new(
             id: "_#{Metanorma::Utils.random_uuid}",
@@ -1359,32 +1457,122 @@ module Metanorma
         def prefetch_bibliography(body)
           @resolved_entries = {}
           @bibitems = {}
-          body.each_with_index do |node, index|
-            at = "document/#{index}"
-            next unless node.is_a?(CORE::Bibliography)
+          each_bibliography_entry(body, "document") do |entry, at|
+            resolve_entry(entry, entry.anchor_name || id(entry, at))
+          end
+        end
 
-            Array(node.entries).each_with_index do |entry, i|
-              resolve_entry(entry,
-                            entry.anchor_name || id(entry, "#{at}/#{i}"))
+        # Every bibliography entry in the body, including the entry nodes a
+        # bibliography-style section carries among its prose blocks.
+        def each_bibliography_entry(nodes, path, &block)
+          Array(nodes).each_with_index do |node, index|
+            at = "#{path}/#{index}"
+            case node
+            when CORE::Bibliography
+              Array(node.entries).each_with_index do |entry, i|
+                block.call(entry, "#{at}/entries/#{i}")
+              end
+            when CORE::BibliographyEntry
+              block.call(node, at)
+            when CORE::SectionElement, CORE::Block
+              each_bibliography_entry(node.children, "#{at}/children", &block)
             end
           end
         end
 
         def add_bibliography(root, node, path)
+          normative = bibliography_normative?(node)
           section = S::StandardReferencesSection.new(
             id: "_#{Metanorma::Utils.random_uuid}",
-            normative: true,
+            normative: normative,
             obligation: "informative",
           )
           section.title = title_element(
-            document_label("normref") || node
+            document_label(normative ? "normref" : "bibliography") || node,
           )
-          section.references = Array(node.entries).each_with_index.map do |entry, i|
-            track_refid(entry.anchor_name)
-            resolve_entry(entry, entry.anchor_name || id(entry, "#{path}/#{i}"))
+          if node.is_a?(CORE::Bibliography)
+            section.references = Array(node.entries).each_with_index.map do |entry, i|
+              track_refid(entry.anchor_name)
+              resolve_entry(entry, entry.anchor_name || id(entry, "#{path}/#{i}"))
+            end
+            add_normative_preface(section) if normative
+          else
+            has_boilerplate = add_bibliography_section_content(section, node,
+                                                               path)
+            add_normative_preface(section) if normative && !has_boilerplate
           end
-          add_normative_preface(section)
           append(root.bibliography, "references", section)
+        end
+
+        # OGC bibliography sections whose source is a `[bibliography]` section
+        # with prose around the entries: a title naming a bibliography is the
+        # informative references section; anything else is the normative
+        # references section.
+        def bibliography_normative?(node)
+          return true if node.is_a?(CORE::Bibliography)
+
+          title = normalized_title(section_title(node))
+          return false if title.include?("bibliography")
+          return false if title.start_with?("informative")
+
+          true
+        end
+
+        def add_bibliography_section_content(section, node, path)
+          has_boilerplate = false
+          Array(node.children).each_with_index do |child, index|
+            next if comment?(child)
+
+            at = "#{path}/children/#{index}"
+            if child.is_a?(CORE::BibliographyEntry)
+              track_refid(child.anchor_name)
+              append(section, "bibitem",
+                     resolve_entry(child,
+                                   child.anchor_name || id(child, at)))
+            elsif child.is_a?(CORE::Bibliography)
+              Array(child.entries).each_with_index do |entry, i|
+                track_refid(entry.anchor_name)
+                append(section, "bibitem",
+                       resolve_entry(entry,
+                                     entry.anchor_name || id(entry, "#{at}/#{i}")))
+              end
+            elsif boilerplate_note?(child)
+              has_boilerplate = true
+              unwrap_boilerplate_note(section, child, at)
+            else
+              block(section, child, at)
+            end
+          end
+          has_boilerplate
+        end
+
+        # A `[NOTE,type=boilerplate]` block in a references section: the
+        # legacy norm_ref_preface unwraps it to its paragraphs and does not
+        # insert the default references preface.
+        def boilerplate_note?(node)
+          node.is_a?(CORE::AnnotationBlock) &&
+            (node.attr("type").to_s == "boilerplate" ||
+              node.annotation_type.to_s == "boilerplate")
+        end
+
+        def unwrap_boilerplate_note(section, node, path)
+          children = Array(node.children)
+          if children.empty?
+            text = node.content.to_s
+            return if text.strip.empty?
+
+            append(section, "p",
+                   paragraph(CORE::ParagraphBlock.new(content: text), path))
+            return
+          end
+          children.each_with_index do |child, index|
+            at = "#{path}/#{index}"
+            if child.is_a?(CORE::ParagraphBlock)
+              append(section, "p", paragraph(child, at))
+            else
+              block(section, child, at)
+            end
+          end
         end
 
         def resolve_entry(entry, anchor)
