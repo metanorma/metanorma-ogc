@@ -888,6 +888,14 @@ module Metanorma
         end
 
         def metadata_list?(list)
+          return true if Array(list.element_attributes).any? do |attr|
+            name = attr.name.to_s
+            value = attr.value.to_s
+            name == "metadata" ||
+              (name == "positional" &&
+                value.split(/\s*,\s*/).include?("%metadata"))
+          end
+
           terms = Array(list.items).map { |item| item.term.to_s }
           terms.any? { |t| %w[identifier target subject requirement
                                conformance-test].include?(t) }
