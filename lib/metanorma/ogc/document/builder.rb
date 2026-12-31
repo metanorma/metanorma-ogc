@@ -1612,7 +1612,7 @@ module Metanorma
         end
 
         def add_normative_preface(references)
-          empty = references.references.empty? &&
+          empty = Array(references.references).empty? &&
             Array(references.subsections).empty?
           label = document_label(empty ? "norm_empty_pref" : "norm_with_refs_pref")
           return if label.nil? || label.empty?
