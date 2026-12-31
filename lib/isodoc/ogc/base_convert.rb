@@ -5,37 +5,6 @@ require "fileutils"
 module IsoDoc
   module Ogc
     module BaseConvert
-      def cleanup(docxml)
-        super
-        term_cleanup(docxml)
-      end
-
-      def term_cleanup(docxml)
-        docxml.xpath("//p[@class = 'Terms']").each do |d|
-          term_cleanup_merge_termnum(d)
-          # term_cleanup_merge_admitted(d)
-        end
-        docxml
-      end
-
-      def term_cleanup_merge_termnum(term)
-        h2 = term.at("./preceding-sibling::*[@class = 'TermNum'][1]")
-        term["class"] = h2["class"]
-        term["id"] = h2["id"]
-        # TODO to PresentationXML
-        term.add_first_child "&#xa0;"
-        term.add_first_child h2.remove.children
-      end
-
-      def term_cleanup_merge_admitted(term)
-        term.xpath("./following-sibling::p[@class = 'AltTerms' or " \
-                   "@class = 'DeprecatedTerms']").each do |a|
-          term << " "
-          term << a.children
-          a.remove
-        end
-      end
-
       def example_parse(node, out)
         name = node.at(ns("./fmt-name"))
         example_name_parse(node, out, name) # if name
