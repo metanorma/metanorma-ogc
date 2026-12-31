@@ -120,6 +120,7 @@ module Metanorma
           root.bibliography.references ||= []
 
           prefetch_bibliography(body)
+          register_document_terms(body)
           @preface_items = { clauses: [] }
           @security_clause = nil
           @submitters = nil
@@ -769,10 +770,21 @@ module Metanorma
           return false unless node.is_a?(CORE::ExampleBlock) ||
             node.is_a?(CORE::OpenBlock)
 
-          type = node.block_semantic_type.to_s
-          type = type.delete_prefix(".")
-          REQUIREMENT_ROLES.key?(type) ||
-            type == "conformance_class" || type == "abstract_test"
+          !requirement_role(node).nil?
+        end
+
+        # The AsciiDoc role selecting a requirement-style block: the
+        # block semantic type when the parser records one, otherwise the
+        # block role attribute (`[.recommendation]` reaches the CoreModel
+        # as an element attribute instead of a block semantic type).
+        def requirement_role(node)
+          type = node.block_semantic_type.to_s.delete_prefix(".")
+          return type if REQUIREMENT_ROLES.key?(type)
+
+          role = element_attr(node, "role").to_s
+          role.split(/[\s,]+/).find do |token|
+            REQUIREMENT_ROLES.key?(token)
+          end
         end
 
         def component_block?(node)
@@ -807,7 +819,7 @@ module Metanorma
         end
 
         def add_requirement(parent, node, path)
-          role = node.block_semantic_type.to_s.delete_prefix(".")
+          role = requirement_role(node).to_s
           element = REQUIREMENT_ROLES.fetch(role, "requirement")
           model = requirement_model(node, role, element, path)
           append(parent, element, model)
@@ -833,6 +845,13 @@ module Metanorma
           model
         end
 
+        # The legacy requirement_metadata_reorder moves the metadata head
+        # (title, identifier, subject, inherit, classification) in front of
+        # the other requirement children, preserving relative order within
+        # each element type.
+        REQUIREMENT_METADATA_HEAD = %w[title identifier subject inherit
+                                       classification].freeze
+
         def populate_requirement(model, node, path)
           metadata, content = split_requirement_children(node)
           metadata.each do |key, value|
@@ -841,7 +860,18 @@ module Metanorma
           content.each_with_index do |child, index|
             add_requirement_content(model, child, "#{path}/content/#{index}")
           end
+          reorder_requirement_metadata(model)
           model
+        end
+
+        def reorder_requirement_metadata(model)
+          order = Array(model.element_order)
+          return if order.size < 2
+
+          head = REQUIREMENT_METADATA_HEAD.flat_map do |name|
+            order.select { |entry| entry.name.to_s == name }
+          end
+          model.element_order = head + (order - head)
         end
 
         # The requirement block's `[%metadata]` definition list and its
@@ -1097,9 +1127,47 @@ module Metanorma
             .gsub(/[[:punct:]]|[_^]/, ":\\0").delete("`")
         end
 
+        # Term references anywhere in the document resolve against every
+        # term entry, including entries defined later in the document (the
+        # legacy lookup reads the whole document). Register the designations
+        # and reserve the anchors before the body is built.
+        def register_document_terms(body)
+          @preterm_anchors = {}.compare_by_identity
+          sections = []
+          collect_sections(body, sections)
+          sections.each do |section|
+            next unless terms_title?(section) && !definitions_title?(section)
+
+            Array(section.children).each do |child|
+              next unless child.is_a?(CORE::SectionElement)
+              next unless terms_title?(child) && !definitions_title?(child)
+
+              Array(child.children).each do |term_node|
+                next unless term_node.is_a?(CORE::SectionElement)
+
+                name = section_title(term_node)
+                anchor = authored_anchor(term_node) ||
+                  unique_anchor("term", name)
+                @preterm_anchors[term_node] = anchor
+                register_term_designation(name, anchor, designation: name)
+              end
+            end
+          end
+        end
+
+        def collect_sections(nodes, result)
+          Array(nodes).each do |node|
+            next unless node.is_a?(CORE::SectionElement)
+
+            result << node
+            collect_sections(node.children, result)
+          end
+        end
+
         def build_term(node, path)
           name = section_title(node)
-          anchor = authored_anchor(node) || unique_anchor("term", name)
+          anchor = @preterm_anchors[node] if @preterm_anchors
+          anchor ||= authored_anchor(node) || unique_anchor("term", name)
           term = T::Term.new(id: "_#{Metanorma::Utils.random_uuid}",
                              anchor: anchor)
           register_term_designation(name, anchor, designation: name)

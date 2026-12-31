@@ -107,6 +107,39 @@ RSpec.describe Metanorma::Ogc::Document::Builder do
     expect(inherits[1]).to include('target="second_clause"')
   end
 
+  it "orders requirement metadata head before nested requirements" do
+    xml = compile_model(HEADER + <<~ADOC)
+
+      == Scope
+
+      Body.
+
+      [[rc_head]]
+      [requirement,type="class"]
+      ====
+      [%metadata]
+      identifier:: /req/head
+      subject:: Implementation Specification
+      requirement:: /req/head/child
+
+      inherit:[<<parent_clause>>]
+      ====
+
+      [[parent_clause]]
+      == Parent clause
+
+      One.
+    ADOC
+
+    requirement = xml[/<requirement anchor="rc_head".*?<\/requirement>/m]
+    inherit_at = requirement.index("<inherit>")
+    nested_at = requirement.index('<requirement id=')
+    expect(inherit_at).not_to be_nil
+    expect(nested_at).not_to be_nil
+    expect(inherit_at).to be < nested_at
+    expect(requirement.index("<identifier>")).to be < requirement.index("<subject>")
+  end
+
   it "applies column cell styles and percentage widths from the cols spec" do
     xml = compile_model(HEADER + <<~ADOC)
 
