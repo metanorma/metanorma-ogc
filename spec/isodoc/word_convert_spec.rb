@@ -12,7 +12,7 @@ RSpec.describe Metanorma::Ogc do
   end
 
   it "can load the comparison support after core removes WordConvert" do
-    hide_const("IsoDoc::WordConvert")
+    hide_const("IsoDoc::WordConvert") if defined?(IsoDoc::WordConvert)
     load File.expand_path("../support/legacy_word_convert.rb", __dir__)
     expect(described_class.const_defined?(:WordConvert, false)).to be(false)
   end
