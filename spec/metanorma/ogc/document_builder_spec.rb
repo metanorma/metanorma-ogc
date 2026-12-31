@@ -131,13 +131,15 @@ RSpec.describe Metanorma::Ogc::Document::Builder do
       One.
     ADOC
 
-    requirement = xml[/<requirement anchor="rc_head".*?<\/requirement>/m]
-    inherit_at = requirement.index("<inherit>")
-    nested_at = requirement.index('<requirement id=')
+    requirement = xml[/<requirement\b[^>]*anchor="rc_head".*?<\/requirement>/m]
+    expect(requirement).not_to be_nil
+    body = requirement.sub(/\A<requirement[^>]*>/, "")
+    inherit_at = body.index("<inherit>")
+    nested_at = body.index("<requirement")
     expect(inherit_at).not_to be_nil
     expect(nested_at).not_to be_nil
     expect(inherit_at).to be < nested_at
-    expect(requirement.index("<identifier>")).to be < requirement.index("<subject>")
+    expect(body.index("<identifier>")).to be < body.index("<subject>")
   end
 
   it "applies column cell styles and percentage widths from the cols spec" do

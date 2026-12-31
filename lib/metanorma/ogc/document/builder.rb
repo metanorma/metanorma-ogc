@@ -696,15 +696,14 @@ module Metanorma
         # widths in the `[cols="..."]` attribute (`2a,6a`, `1h,4a`,
         # `15a,20a,60a`). The source front end keeps the column spec on the
         # table but applies neither the column cell style nor the percentage
-        # width the legacy table builder emits; `table` applies both before
-        # the shared table builder runs.
+        # width the legacy table builder emits; `table` applies the cell
+        # style, and the shared table builder derives the widths from the
+        # same column specs.
         def normalize_table_columns(node)
           cols = Array(node.cols)
           return if cols.empty?
 
           apply_column_cell_styles(node, cols)
-          widths = column_width_percentages(cols)
-          node.cols = widths if widths
         end
 
         def apply_column_cell_styles(node, cols)
@@ -725,32 +724,6 @@ module Metanorma
 
         def column_cell_style(spec)
           spec.to_s[/[a-z]/]
-        end
-
-        def column_width_percentages(cols)
-          numbers = cols.map { |spec| column_width_number(spec) }
-          return if numbers.any?(&:nil?) || numbers.sum <= 0
-
-          total = numbers.sum.to_f
-          used = 0.0
-          numbers.each_with_index.map do |number, index|
-            if index == numbers.size - 1
-              "#{format_percent(100.0 - used)}%"
-            else
-              percent = (number * 100.0 / total).truncate(4)
-              used += percent
-              "#{format_percent(percent)}%"
-            end
-          end
-        end
-
-        def column_width_number(spec)
-          text = spec.to_s[/\A\d+(?:\.\d+)?/]
-          text && text.to_f
-        end
-
-        def format_percent(value)
-          value.to_s.sub(/\.?0+\z/, "")
         end
 
         def block(parent, node, path)
@@ -1447,17 +1420,7 @@ module Metanorma
           item = @bibitems && @bibitems[target.to_s]
           return nil unless item
 
-          identifier = Array(item.docidentifier).find(&:primary) ||
-            Array(item.docidentifier).first
-          return nil unless identifier
-
-          text = identifier.content.to_s
-          type = identifier.type.to_s
-          if !type.empty? && !DOCID_PREFIX_OMIT.include?(type) &&
-              !/\A#{Regexp.escape(type)}\b/.match?(text)
-            text = "#{type} #{text}"
-          end
-          text.gsub(" ", "\u00a0")
+          formatted_citeas_identifier(citeas_identifier(item))
         end
 
         def add_normative_preface(references)
