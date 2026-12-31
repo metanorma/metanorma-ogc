@@ -1,5 +1,4 @@
 require "metanorma/ogc"
-require "asciidoctor"
 require "metanorma/ogc/presentation"
 require "metanorma-core"
 

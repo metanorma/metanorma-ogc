@@ -1,6 +1,4 @@
-require "asciidoctor"
 require "metanorma-standoc"
-require "metanorma/plugin/openapi"
 require "fileutils"
 require "date"
 require "moxml"
@@ -11,13 +9,6 @@ module Metanorma
   module Ogc
     class Converter < Standoc::Converter
       register_for "ogc"
-
-      # OGC API building-block documents drive their normative sections
-      # from OpenAPI definitions (metanorma-ogc: metanorma-ogc#153
-      # pipeline; metanorma-plugin-openapi renders them).
-      Asciidoctor::Extensions.register do
-        preprocessor Metanorma::Plugin::Openapi::Preprocessor
-      end
 
       def init_toc(node)
         super
@@ -180,11 +171,11 @@ module Metanorma
       # preempt subdoctype warning
       def adoc2xml(text, flavour)
         xml_root(text) and return text
-        c = isolated_asciidoctor_convert(
+        c = isolated_model_convert(
           "= X\nA\n:semantic-metadata-headless: true\n" \
           ":novalid:\n:docsubtype: implementation\n" \
           ":doctype: standard\n\n#{text}\n",
-          backend: flavour, header_footer: true,
+          backend: flavour,
         )
         Moxml.parse(c).at("//xmlns:sections")
       end
