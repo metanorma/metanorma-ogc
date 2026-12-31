@@ -2,7 +2,7 @@ require "spec_helper"
 
 logoloc = File.expand_path(
   File.join(File.dirname(__FILE__), "..", "..",
-            "lib", "isodoc", "ogc", "html"),
+            "lib", "metanorma", "ogc", "assets"),
 )
 
 logo_2026_svg = File.read(File.join(logoloc, "Logos_2026", "1_Blue_Logos",

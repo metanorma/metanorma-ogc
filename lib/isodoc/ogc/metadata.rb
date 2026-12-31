@@ -1,5 +1,6 @@
 require "isodoc"
 require "iso-639"
+require_relative "assets"
 
 module IsoDoc
   module Ogc
@@ -53,8 +54,7 @@ module IsoDoc
         if logo = xml.at(ns("#{contrib}[@type = 'word']"))
           set(:logo_word, logo.elements.first["src"])
         else
-          src = File.expand_path(File.join(File.dirname(__FILE__), "html",
-                                           "logo.png"))
+          src = File.join(ASSET_DIR, "logo.png")
           set(:logo_word, src)
         end
       end
@@ -65,8 +65,7 @@ module IsoDoc
         if img
           set(:logo_html_blue, img_mn2html(img))
         else
-          src = File.expand_path(File.join(File.dirname(__FILE__), "html",
-                                           - "logo.2018.png"))
+          src = File.join(ASSET_DIR, "logo.2018.png")
           set(:logo_html_blue,
               "<img src='#{src}' alt='Open Geospatial Consortium'/>")
         end
@@ -78,8 +77,7 @@ module IsoDoc
         if img
           set(:logo_html_white, img_mn2html(img))
         else
-          src = File.expand_path(File.join(File.dirname(__FILE__), "html",
-                                           - "logo.2018-white.png"))
+          src = File.join(ASSET_DIR, "logo.2018-white.png")
           set(:logo_html_white,
               "<img src='#{src}' alt='Open Geospatial Consortium'/>")
         end

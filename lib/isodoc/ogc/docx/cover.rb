@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative "../init"
+require_relative "../assets"
 require "moxml"
 
 module IsoDoc
@@ -88,12 +89,12 @@ module IsoDoc
                   when "logo.2021.png" then "logo.2021.png"
                   else "logo.2018.png"
                   end
-          File.expand_path("../html/#{asset}", __dir__)
+          File.join(ASSET_DIR, asset)
         end
 
         def title_page
           filename = "word_ogc_titlepage#{'_wp' if white_paper?}.html"
-          template = File.read(File.join(__dir__, "../html", filename))
+          template = File.read(File.join(ASSET_DIR, filename))
           Moxml.new.parse_html(@host.populate_template(template))
         end
 

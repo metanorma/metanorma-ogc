@@ -1,4 +1,5 @@
 require_relative "init"
+require_relative "assets"
 require_relative "presentation_sections"
 
 module IsoDoc
@@ -8,6 +9,14 @@ module IsoDoc
         @libdir = File.dirname(__FILE__)
         super
         @source_theme ||= "ogc"
+      end
+
+      # Core's svg_load resolves against @libdir/html; the flavor reads its
+      # presentation assets from ASSET_DIR.
+      def svg_load(directory, filename)
+        path = File.join(ASSET_DIR, *directory, filename)
+        File.exist?(path) or return
+        File.read(path).sub('<?xml version="1.0" encoding="UTF-8"?>', "")
       end
 
       def convert1(docxml, filename, dir)
@@ -49,21 +58,21 @@ module IsoDoc
         case date
         when "2018"
           <<~XML
-            <logo type="html-blue"><image src="#{File.join(@libdir, 'html', 'logo.2018.png')}" mimetype="image/png"/></logo>
-            <logo type="html-white"><image src="#{File.join(@libdir, 'html', 'logo.2018-white.png')}" mimetype="image/png"/></logo>
-            <logo type="word"><image src="#{File.join(@libdir, 'html', 'logo.2018.png')}" mimetype="image/png"/></logo>
+            <logo type="html-blue"><image src="#{File.join(ASSET_DIR, 'logo.2018.png')}" mimetype="image/png"/></logo>
+            <logo type="html-white"><image src="#{File.join(ASSET_DIR, 'logo.2018-white.png')}" mimetype="image/png"/></logo>
+            <logo type="word"><image src="#{File.join(ASSET_DIR, 'logo.2018.png')}" mimetype="image/png"/></logo>
           XML
         when "2022"
           <<~XML
             <logo type="html-blue"><image src="" mimetype="image/svg+xml">#{svg_load('', 'logo.2021.svg')}</image></logo>
             <logo type="html-white"><image src="" mimetype="image/svg+xml">#{svg_load('', 'logo.2021-white.svg')}</image></logo>
-            <logo type="word"><image src="#{File.join(@libdir, 'html', 'logo.2021.png')}" mimetype="image/png"/></logo>
+            <logo type="word"><image src="#{File.join(ASSET_DIR, 'logo.2021.png')}" mimetype="image/png"/></logo>
           XML
         else # "2026"
           <<~XML
             <logo type="html-blue"><image src="" mimetype="image/svg+xml">#{svg_load(%w(Logos_2026 1_Blue_Logos), 'OGC-new-logo.svg')}</image></logo>
             <logo type="html-white"><image src="" mimetype="image/svg+xml">#{svg_load(%w(Logos_2026 3_Reverse_Logos), 'OGC-new-logo-white.svg')}</image></logo>
-            <logo type="word"><image src="#{File.join(@libdir, 'html', 'Logos_2026', '1_Blue_Logos', 'OGC-new-logo.png')}" mimetype="image/png"/></logo>
+            <logo type="word"><image src="#{File.join(ASSET_DIR, 'Logos_2026', '1_Blue_Logos', 'OGC-new-logo.png')}" mimetype="image/png"/></logo>
           XML
         end
       end

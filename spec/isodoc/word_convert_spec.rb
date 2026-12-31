@@ -221,7 +221,7 @@ RSpec.describe IsoDoc::Ogc do
       expect(paragraphs(word, "Title")).to eq(["Sample title"])
       expect(word_text(word)).to include("Sample keywords")
       target = document_targets(zip).fetch(logo.at(".//blip")["embed"])
-      asset = File.expand_path("../../lib/isodoc/ogc/html/logo.2021.png", __dir__)
+      asset = File.expand_path("../../lib/metanorma/ogc/assets/logo.2021.png", __dir__)
       expect(zip.read(target) == File.binread(asset)).to be(true)
       expect(logo.at_xpath("preceding::p[pPr/pStyle/@val='CoverMetadata']"))
         .not_to be_nil
@@ -446,7 +446,7 @@ RSpec.describe IsoDoc::Ogc do
         GC.start
         create.call(*args, **sizes)
       end
-    logo = File.expand_path("../../lib/isodoc/ogc/html/logo.2021.png", __dir__)
+    logo = File.expand_path("../../lib/metanorma/ogc/assets/logo.2021.png", __dir__)
     src = "data:image/png;base64,#{Base64.strict_encode64(File.binread(logo))}"
     figures = Array.new(8) do |i|
       "<figure id='f#{i}'><image src='#{src}' width='90' height='40'/></figure>"
@@ -488,7 +488,7 @@ RSpec.describe IsoDoc::Ogc do
   end
 
   def image_points(attributes, wrapper = "figure")
-    logo = File.expand_path("../../lib/isodoc/ogc/html/logo.2021.png", __dir__)
+    logo = File.expand_path("../../lib/metanorma/ogc/assets/logo.2021.png", __dir__)
     word = word_parts(ogc_document(<<~XML)).fetch("document")
       <sections><clause id="a"><#{wrapper} id="b">
         <image src="#{logo}" mimetype="image/png" #{attributes}/>
