@@ -1,9 +1,10 @@
-require "isodoc"
+require "metanorma/presentation"
 require "iso-639"
 require_relative "assets"
 
-module IsoDoc
+module Metanorma
   module Ogc
+    module Presentation
     DOCTYPE_ABBR = {
       "standard" => "IS",
       "draft-standard" => "DS",
@@ -36,7 +37,7 @@ module IsoDoc
       "general" => "GE",
     }.freeze
 
-    class Metadata < IsoDoc::Metadata
+    class Metadata < Metanorma::Presentation::Metadata
       def images(xml, _out)
         c = "//contributor[role/@type = 'publisher']/" \
             "organization[abbreviation = 'OGC']/logo"
@@ -169,11 +170,11 @@ module IsoDoc
       end
 
       def doctype_abbr(type)
-        IsoDoc::Ogc::DOCTYPE_ABBR[type] || type
+        Metanorma::Ogc::Presentation::DOCTYPE_ABBR[type] || type
       end
 
       def docsubtype_abbr(subtype, _type)
-        IsoDoc::Ogc::DOCSUBTYPE_ABBR[subtype] || subtype
+        Metanorma::Ogc::Presentation::DOCSUBTYPE_ABBR[subtype] || subtype
       end
 
       def status_print(status)
@@ -201,4 +202,5 @@ module IsoDoc
       end
     end
   end
+end
 end

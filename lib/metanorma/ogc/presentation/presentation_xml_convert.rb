@@ -2,9 +2,14 @@ require_relative "init"
 require_relative "assets"
 require_relative "presentation_sections"
 
-module IsoDoc
+module Metanorma
   module Ogc
-    class PresentationXMLConvert < IsoDoc::PresentationXMLConvert
+    module Presentation
+    class XMLConvert < Metanorma::Presentation::XMLConvert
+
+      def presentation_xml_converter
+        self.class.new(language: @lang, script: @script)
+      end
       def initialize(options)
         @libdir = File.dirname(__FILE__)
         super
@@ -189,4 +194,5 @@ module IsoDoc
       include Init
     end
   end
+end
 end

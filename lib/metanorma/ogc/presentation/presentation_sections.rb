@@ -1,6 +1,7 @@
-module IsoDoc
+module Metanorma
   module Ogc
-    class PresentationXMLConvert < IsoDoc::PresentationXMLConvert
+    module Presentation
+    class XMLConvert < Metanorma::Presentation::XMLConvert
       def middle_title(docxml); end
 
       def preface_rearrange(doc)
@@ -94,7 +95,7 @@ module IsoDoc
       end
 
       def format_personalname(contrib)
-        require_relative "../../metanorma/ogc/citation_style"
+        require_relative "../citation_style"
 
         Metanorma::Ogc::CitationStyle.new
           .creator_names("<bibitem type='book'>#{contrib.to_xml}</bibitem>")
@@ -194,4 +195,5 @@ module IsoDoc
       end
     end
   end
+end
 end

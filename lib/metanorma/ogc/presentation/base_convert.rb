@@ -1,9 +1,10 @@
-require "isodoc"
+require "metanorma/presentation"
 require_relative "sections"
 require "fileutils"
 
-module IsoDoc
+module Metanorma
   module Ogc
+    module Presentation
     module BaseConvert
       def example_parse(node, out)
         name = node.at(ns("./fmt-name"))
@@ -55,4 +56,5 @@ module IsoDoc
       end
     end
   end
+end
 end

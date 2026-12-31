@@ -7,7 +7,7 @@ require "metanorma/document"
 
 # The OGC i18n label pack layers over the core packs.
 Metanorma::Document::Builder::Labels.register_pack_dir(
-  File.expand_path("../../../isodoc/ogc", __dir__),
+  File.expand_path("../i18n", __dir__),
 )
 
 module Metanorma

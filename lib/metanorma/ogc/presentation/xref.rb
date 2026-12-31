@@ -1,9 +1,10 @@
-module IsoDoc
+module Metanorma
   module Ogc
-    class Counter < IsoDoc::XrefGen::Counter
+    module Presentation
+    class Counter < Metanorma::Presentation::XrefGen::Counter
     end
 
-    class Xref < IsoDoc::Xref
+    class Xref < Metanorma::Presentation::Xref
       def clause_order_main(docxml)
         ret = [{ path: "//clause[@type = 'scope']" },
                { path: "//clause[@type = 'conformance']" },
@@ -133,4 +134,5 @@ module IsoDoc
       end
     end
   end
+end
 end

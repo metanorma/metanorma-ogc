@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module IsoDoc
+module Metanorma
   module Ogc
     module Docx
       class StandardHeaderFooter < Metanorma::Iso::Docx::HeaderFooterRenderer

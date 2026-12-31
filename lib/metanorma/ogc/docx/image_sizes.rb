@@ -2,7 +2,7 @@
 
 require "vectory"
 
-module IsoDoc
+module Metanorma
   module Ogc
     module Docx
       # Fit images to the page in pixels. Use explicit px units because ISO

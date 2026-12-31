@@ -21,7 +21,7 @@ logo_2022_png = File.join(logoloc, "logo.2021.png")
 logo_2018_png = File.join(logoloc, "logo.2018.png")
 logo_2018_white_png = File.join(logoloc, "logo.2018-white.png")
 
-RSpec.describe IsoDoc::Ogc do
+RSpec.describe Metanorma::Ogc do
 
   it "processes metadata with 2026 logo" do
     input = <<~INPUT
@@ -68,7 +68,7 @@ RSpec.describe IsoDoc::Ogc do
        </contributor>
     OUTPUT
 
-    pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     test = Nokogiri::XML(pres_output).at("//xmlns:contributor[xmlns:role/@type='publisher']").to_xml
     expect(strip_guid(test))
@@ -120,7 +120,7 @@ RSpec.describe IsoDoc::Ogc do
           </organization>
        </contributor>
     OUTPUT
-    pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     test = Nokogiri::XML(pres_output).at("//xmlns:contributor[xmlns:role/@type='publisher']").to_xml
     expect(strip_guid(test))
@@ -169,7 +169,7 @@ RSpec.describe IsoDoc::Ogc do
       </contributor>
     OUTPUT
 
-    pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     test = Nokogiri::XML(pres_output).at("//xmlns:contributor[xmlns:role/@type='publisher']").to_xml
     expect(strip_guid(test))
@@ -221,7 +221,7 @@ RSpec.describe IsoDoc::Ogc do
       </contributor>
     OUTPUT
 
-    pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     test = Nokogiri::XML(pres_output).at("//xmlns:contributor[xmlns:role/@type='publisher']").to_xml
     expect(strip_guid(test))

@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc::Ogc do
+RSpec.describe Metanorma::Ogc do
   it "cross-references list items" do
     input = <<~INPUT
           <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -200,7 +200,7 @@ RSpec.describe IsoDoc::Ogc do
           </p>
        </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::Ogc::PresentationXMLConvert
+    expect(strip_guid(Nokogiri::XML(Metanorma::Ogc::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
@@ -330,7 +330,7 @@ RSpec.describe IsoDoc::Ogc do
           </p>
        </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::Ogc::PresentationXMLConvert
+    expect(strip_guid(Nokogiri::XML(Metanorma::Ogc::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
@@ -531,7 +531,7 @@ RSpec.describe IsoDoc::Ogc do
           </p>
        </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::Ogc::PresentationXMLConvert
+    expect(strip_guid(Nokogiri::XML(Metanorma::Ogc::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
@@ -605,7 +605,7 @@ RSpec.describe IsoDoc::Ogc do
           </p>
        </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri::XML(IsoDoc::Ogc::PresentationXMLConvert
+    expect(strip_guid(Nokogiri::XML(Metanorma::Ogc::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
@@ -757,7 +757,7 @@ RSpec.describe IsoDoc::Ogc do
            </p>
         </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri.XML(IsoDoc::Ogc::PresentationXMLConvert
+    expect(strip_guid(Nokogiri.XML(Metanorma::Ogc::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
@@ -909,7 +909,7 @@ RSpec.describe IsoDoc::Ogc do
            </p>
         </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri.XML(IsoDoc::Ogc::PresentationXMLConvert
+    expect(strip_guid(Nokogiri.XML(Metanorma::Ogc::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
@@ -1061,7 +1061,7 @@ RSpec.describe IsoDoc::Ogc do
            </p>
         </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri.XML(IsoDoc::Ogc::PresentationXMLConvert
+    expect(strip_guid(Nokogiri.XML(Metanorma::Ogc::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
@@ -1236,7 +1236,7 @@ RSpec.describe IsoDoc::Ogc do
            </p>
         </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri.XML(IsoDoc::Ogc::PresentationXMLConvert
+    expect(strip_guid(Nokogiri.XML(Metanorma::Ogc::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))
@@ -1488,7 +1488,7 @@ RSpec.describe IsoDoc::Ogc do
            </p>
         </foreword>
     OUTPUT
-    expect(strip_guid(Nokogiri.XML(IsoDoc::Ogc::PresentationXMLConvert
+    expect(strip_guid(Nokogiri.XML(Metanorma::Ogc::Presentation::XMLConvert
       .new(presxml_options)
       .convert("test", input, true))
       .at("//xmlns:foreword").to_xml))

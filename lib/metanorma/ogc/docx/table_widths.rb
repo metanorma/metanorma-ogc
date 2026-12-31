@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module IsoDoc
+module Metanorma
   module Ogc
     module Docx
       # ISO shares a table's width by the longest text of each column, in a

@@ -1,5 +1,6 @@
-module IsoDoc
+module Metanorma
   module Ogc
+    module Presentation
     module BaseConvert
       def preface(clause, out)
         case clause["type"]
@@ -47,4 +48,5 @@ module IsoDoc
       end
     end
   end
+end
 end

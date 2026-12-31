@@ -13,7 +13,7 @@ require_relative "presentation"
 require_relative "table_widths"
 require_relative "renderers"
 
-module IsoDoc
+module Metanorma
   module Ogc
     module Docx
       # Use ISO's ordered model and body renderers with OGC's own front matter.

@@ -2,7 +2,7 @@
 
 require "base64"
 
-module IsoDoc
+module Metanorma
   module Ogc
     module Docx
       # The ISO renderers write an embedded picture to a temporary file that

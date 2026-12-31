@@ -1,5 +1,5 @@
 require "metanorma/processor"
-require "isodoc/ogc/docx/converter"
+require "metanorma/ogc/docx/converter"
 
 module Metanorma
   module Ogc
@@ -53,7 +53,7 @@ module Metanorma
         if %i[doc docx].include?(format)
           return if format == :doc && compiling_docx?(isodoc_node, options)
 
-          converter = IsoDoc::Ogc::Docx::Converter.new
+          converter = Metanorma::Ogc::Docx::Converter.new
           return DOCX_LOCK.synchronize do
             converter.convert(inname, isodoc_node, nil, outname)
           end
@@ -63,9 +63,9 @@ module Metanorma
         case format
         when :html
           html_converter(options).convert(inname, isodoc_node, nil, outname)
-        when :pdf then IsoDoc::Ogc::PdfConvert.new(options)
+        when :pdf then Metanorma::Ogc::PdfConvert.new(options)
           .convert(inname, isodoc_node, nil, outname)
-        when :presentation then IsoDoc::Ogc::PresentationXMLConvert.new(options)
+        when :presentation then Metanorma::Ogc::Presentation::XMLConvert.new(options)
           .convert(inname, isodoc_node, nil, outname)
         else
           super

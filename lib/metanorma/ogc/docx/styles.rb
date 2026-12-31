@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module IsoDoc
+module Metanorma
   module Ogc
     module Docx
       # Map ISO renderer roles onto the OGC Word styles. The base mapping

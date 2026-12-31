@@ -2,7 +2,7 @@
 
 require "moxml"
 
-module IsoDoc
+module Metanorma
   module Ogc
     module Docx
       # CSS queries with the semantics Nokogiri gave the OGC Word converter:

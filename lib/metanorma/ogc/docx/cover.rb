@@ -1,10 +1,10 @@
 # frozen_string_literal: true
 
-require_relative "../init"
-require_relative "../assets"
+require_relative "../presentation/init"
+require_relative "../presentation/assets"
 require "moxml"
 
-module IsoDoc
+module Metanorma
   module Ogc
     module Docx
       class Cover
@@ -89,12 +89,12 @@ module IsoDoc
                   when "logo.2021.png" then "logo.2021.png"
                   else "logo.2018.png"
                   end
-          File.join(ASSET_DIR, asset)
+          File.join(Metanorma::Ogc::Presentation::ASSET_DIR, asset)
         end
 
         def title_page
           filename = "word_ogc_titlepage#{'_wp' if white_paper?}.html"
-          template = File.read(File.join(ASSET_DIR, filename))
+          template = File.read(File.join(Metanorma::Ogc::Presentation::ASSET_DIR, filename))
           Moxml.new.parse_html(@host.populate_template(template))
         end
 

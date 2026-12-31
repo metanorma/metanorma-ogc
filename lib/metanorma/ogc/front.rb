@@ -108,7 +108,7 @@ module Metanorma
         d = doctype(node)
         a = node.attr("abbrev")
         d && a or return
-        url = "http://www.opengis.net/doc/#{IsoDoc::Ogc::DOCTYPE_ABBR[d]}/#{a}"
+        url = "http://www.opengis.net/doc/#{Metanorma::Ogc::Presentation::DOCTYPE_ABBR[d]}/#{a}"
         v = node.attr("edition") || node.attr("version") and url += "/#{v}"
         url
       end
@@ -175,7 +175,7 @@ module Metanorma
 
       def metadata_subdoctype(node, xml)
         s = node.attr("docsubtype")
-        s1 = ::IsoDoc::Ogc::DOCSUBTYPE_ABBR.invert[s] and s = s1
+        s1 = ::Metanorma::Ogc::Presentation::DOCSUBTYPE_ABBR.invert[s] and s = s1
         case doctype(node)
         when "standard"
           unless %w{conceptual-model conceptual-model-and-encoding

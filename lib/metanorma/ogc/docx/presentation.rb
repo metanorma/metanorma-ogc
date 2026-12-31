@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-module IsoDoc
+module Metanorma
   module Ogc
     module Docx
       # Keep the rendered provisions and OGC front matter that the ISO grammar

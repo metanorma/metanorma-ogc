@@ -1,14 +1,14 @@
 require "spec_helper"
 require_relative "docx_helper"
 
-RSpec.describe IsoDoc::Ogc do
+RSpec.describe Metanorma::Ogc do
   include DocxHelper
 
   it "does not ship a loadable legacy Word subclass" do
     expect(described_class.const_defined?(:WordConvert, false)).to be(false)
     shipped = Gem.loaded_specs.fetch("metanorma-ogc").files
     expect(shipped.grep(/word_convert\.rb\z/)).to be_empty
-    expect { require "isodoc/ogc/word_convert" }.to raise_error(LoadError)
+    expect { require "metanorma/ogc/presentation/word_convert" }.to raise_error(LoadError)
   end
 
   it "can load the comparison support after core removes WordConvert" do
@@ -440,7 +440,7 @@ RSpec.describe IsoDoc::Ogc do
   end
 
   it "keeps every picture when Ruby frees memory during the conversion" do
-    require "isodoc/ogc/docx/adapter"
+    require "metanorma/ogc/docx/adapter"
     allow(Uniword::Builder::ImageBuilder)
       .to receive(:create_run).and_wrap_original do |create, *args, **sizes|
         GC.start
@@ -631,7 +631,7 @@ RSpec.describe IsoDoc::Ogc do
               </sections>
               </iso-standard>
     INPUT
-    presxml = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    presxml = Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     word = word_parts(presxml).fetch("document")
     links = word.xpath("//hyperlink[starts-with(@anchor,'_Toc') or .//instrText]")
@@ -737,8 +737,8 @@ RSpec.describe IsoDoc::Ogc do
 
   context "when reusing a DOCX adapter" do
     let(:adapter) do
-      require "isodoc/ogc/docx/adapter"
-      IsoDoc::Ogc::Docx::Adapter.new
+      require "metanorma/ogc/docx/adapter"
+      Metanorma::Ogc::Docx::Adapter.new
     end
     let(:model) { Metanorma::Iso::Document::Root.from_xml(presentation("white-paper")) }
 

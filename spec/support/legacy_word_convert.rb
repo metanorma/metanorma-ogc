@@ -2,7 +2,7 @@
 
 # Reference renderer for the legacy-to-DOCX sample comparison only.
 # The gem excludes spec/ and does not depend on the legacy Word stack.
-require "isodoc/ogc"
+require "metanorma/ogc/presentation"
 
 return unless defined?(IsoDoc::WordConvert)
 
