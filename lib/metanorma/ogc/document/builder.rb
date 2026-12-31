@@ -124,6 +124,9 @@ module Metanorma
           @preface_items = { clauses: [] }
           @security_clause = nil
           @submitters = nil
+          leading = ogc_preamble_blocks(body)
+          @preface_items[:preamble] = [leading, "document/preamble"] unless
+            leading.empty?
           body.each_with_index do |node, index|
             at = "document/#{index}"
             if comment?(node) || node.is_a?(CORE::FrontmatterBlock)
@@ -302,9 +305,50 @@ module Metanorma
             @preface_items[:foreword] = [node, path]
           when "acknowledgements"
             @preface_items[:acknowledgements] = [node, path]
+          when "submitters", "contributors"
+            @submitters = [node, path]
           else
             @preface_items[:clauses] << [node, path]
           end
+        end
+
+        # The preamble blocks before the first section: the `.Preface`
+        # paragraph(s) the legacy converter turns into the foreword section.
+        def ogc_preamble_blocks(body)
+          leading = []
+          body.each do |node|
+            break if node.is_a?(CORE::SectionElement)
+
+            next if comment?(node) || node.is_a?(CORE::Bibliography) ||
+                    node.is_a?(CORE::FrontmatterBlock) ||
+                    node.is_a?(CORE::HeaderElement) ||
+                    node.is_a?(CORE::ReviewerBlock)
+
+            leading << node
+          end
+          leading
+        end
+
+        def preamble_title(nodes)
+          first = Array(nodes).find { |node| !comment?(node) }
+          title = first.respond_to?(:title) ? first.title.to_s.strip : ""
+          title.empty? ? nil : title
+        end
+
+        def preamble_foreword(leading, path)
+          foreword = S::Foreword.new(
+            id: "_#{Metanorma::Utils.random_uuid}",
+          )
+          foreword.obligation = "informative"
+          title = preamble_title(leading) ||
+            document_label("foreword") || "Foreword"
+          foreword.title = title_element(title)
+          leading.each_with_index do |child, index|
+            next if comment?(child)
+
+            block(foreword, child, "#{path}/#{index}")
+          end
+          foreword
         end
 
         # The preface in the order the legacy Standoc/OGC cleanup assembles:
@@ -326,6 +370,8 @@ module Metanorma
             foreword = build_content_section(node, path, S::Foreword)
             foreword.obligation = "informative"
             append(root.preface, "foreword", foreword)
+          elsif (entry = items[:preamble])
+            append(root.preface, "foreword", preamble_foreword(*entry))
           end
           items[:clauses].each do |node, path|
             append(root.preface, "clause",
