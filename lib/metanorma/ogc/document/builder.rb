@@ -406,7 +406,7 @@ module Metanorma
           end.join("\n")
           content = content.gsub(/\s(?:id|anchor)="[^"]*"/, "")
           root.bibdata.abstract = [
-            ::Relaton::Bib::Abstract.new(content: content),
+            ::Metanorma::Document::Relaton::Abstract.new(content: content),
           ]
         end
 
