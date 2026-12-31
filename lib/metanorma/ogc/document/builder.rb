@@ -1509,8 +1509,6 @@ module Metanorma
         # informative references section; anything else is the normative
         # references section.
         def bibliography_normative?(node)
-          return true if node.is_a?(CORE::Bibliography)
-
           title = normalized_title(section_title(node))
           return false if title.include?("bibliography")
           return false if title.start_with?("informative")
