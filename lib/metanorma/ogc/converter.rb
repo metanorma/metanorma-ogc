@@ -1,6 +1,4 @@
-require "asciidoctor"
 require "metanorma-standoc"
-require "metanorma/plugin/openapi"
 require "fileutils"
 require "date"
 require "moxml"
@@ -11,13 +9,6 @@ module Metanorma
   module Ogc
     class Converter < Standoc::Converter
       register_for "ogc"
-
-      # OGC API building-block documents drive their normative sections
-      # from OpenAPI definitions (metanorma-ogc: metanorma-ogc#153
-      # pipeline; metanorma-plugin-openapi renders them).
-      Asciidoctor::Extensions.register do
-        preprocessor Metanorma::Plugin::Openapi::Preprocessor
-      end
 
       def init_toc(node)
         super
@@ -36,7 +27,7 @@ module Metanorma
 
       def doctype(node)
         d = super
-        d1 = ::IsoDoc::Ogc::DOCTYPE_ABBR.invert[d] and d = d1
+        d1 = ::Metanorma::Ogc::Presentation::DOCTYPE_ABBR.invert[d] and d = d1
         unless %w{abstract-specification-topic best-practice other policy
                   change-request-supporting-document community-practice
                   community-standard discussion-paper engineering-report
@@ -150,7 +141,7 @@ module Metanorma
       end
 
       def presentation_xml_converter(node)
-        IsoDoc::Ogc::PresentationXMLConvert
+        Metanorma::Ogc::Presentation::XMLConvert
           .new(html_extract_attributes(node)
           .merge(output_formats: ::Metanorma::Ogc::Processor.new.output_formats))
       end
@@ -170,21 +161,21 @@ module Metanorma
       def pdf_converter(node)
         return nil if node.attr("no-pdf")
 
-        IsoDoc::Ogc::PdfConvert.new(pdf_extract_attributes(node))
+        Metanorma::Ogc::PdfConvert.new(pdf_extract_attributes(node))
       end
 
       def doc_converter(_node)
-        IsoDoc::Ogc::Docx::Converter.new
+        Metanorma::Ogc::Docx::Converter.new
       end
 
       # preempt subdoctype warning
       def adoc2xml(text, flavour)
         xml_root(text) and return text
-        c = isolated_asciidoctor_convert(
+        c = isolated_model_convert(
           "= X\nA\n:semantic-metadata-headless: true\n" \
           ":novalid:\n:docsubtype: implementation\n" \
           ":doctype: standard\n\n#{text}\n",
-          backend: flavour, header_footer: true,
+          backend: flavour,
         )
         Moxml.parse(c).at("//xmlns:sections")
       end

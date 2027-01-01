@@ -13,7 +13,7 @@ require "metanorma/iso/document/models"
 
 module Metanorma
   module Ogc::Document
-    autoload :Metadata, "metanorma/ogc/document/metadata"
+    autoload :Builder, "metanorma/ogc/document/builder"
     autoload :Root, "metanorma/ogc/document/root"
   end
 end

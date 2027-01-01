@@ -1,18 +1,18 @@
 require "spec_helper"
 require_relative "docx_helper"
 
-RSpec.describe IsoDoc::Ogc do
+RSpec.describe Metanorma::Ogc do
   include DocxHelper
 
   it "does not ship a loadable legacy Word subclass" do
     expect(described_class.const_defined?(:WordConvert, false)).to be(false)
     shipped = Gem.loaded_specs.fetch("metanorma-ogc").files
     expect(shipped.grep(/word_convert\.rb\z/)).to be_empty
-    expect { require "isodoc/ogc/word_convert" }.to raise_error(LoadError)
+    expect { require "metanorma/ogc/presentation/word_convert" }.to raise_error(LoadError)
   end
 
   it "can load the comparison support after core removes WordConvert" do
-    hide_const("IsoDoc::WordConvert")
+    hide_const("IsoDoc::WordConvert") if defined?(IsoDoc::WordConvert)
     load File.expand_path("../support/legacy_word_convert.rb", __dir__)
     expect(described_class.const_defined?(:WordConvert, false)).to be(false)
   end
@@ -221,7 +221,7 @@ RSpec.describe IsoDoc::Ogc do
       expect(paragraphs(word, "Title")).to eq(["Sample title"])
       expect(word_text(word)).to include("Sample keywords")
       target = document_targets(zip).fetch(logo.at(".//blip")["embed"])
-      asset = File.expand_path("../../lib/isodoc/ogc/html/logo.2021.png", __dir__)
+      asset = File.expand_path("../../lib/metanorma/ogc/assets/logo.2021.png", __dir__)
       expect(zip.read(target) == File.binread(asset)).to be(true)
       expect(logo.at_xpath("preceding::p[pPr/pStyle/@val='CoverMetadata']"))
         .not_to be_nil
@@ -440,13 +440,13 @@ RSpec.describe IsoDoc::Ogc do
   end
 
   it "keeps every picture when Ruby frees memory during the conversion" do
-    require "isodoc/ogc/docx/adapter"
+    require "metanorma/ogc/docx/adapter"
     allow(Uniword::Builder::ImageBuilder)
       .to receive(:create_run).and_wrap_original do |create, *args, **sizes|
         GC.start
         create.call(*args, **sizes)
       end
-    logo = File.expand_path("../../lib/isodoc/ogc/html/logo.2021.png", __dir__)
+    logo = File.expand_path("../../lib/metanorma/ogc/assets/logo.2021.png", __dir__)
     src = "data:image/png;base64,#{Base64.strict_encode64(File.binread(logo))}"
     figures = Array.new(8) do |i|
       "<figure id='f#{i}'><image src='#{src}' width='90' height='40'/></figure>"
@@ -488,7 +488,7 @@ RSpec.describe IsoDoc::Ogc do
   end
 
   def image_points(attributes, wrapper = "figure")
-    logo = File.expand_path("../../lib/isodoc/ogc/html/logo.2021.png", __dir__)
+    logo = File.expand_path("../../lib/metanorma/ogc/assets/logo.2021.png", __dir__)
     word = word_parts(ogc_document(<<~XML)).fetch("document")
       <sections><clause id="a"><#{wrapper} id="b">
         <image src="#{logo}" mimetype="image/png" #{attributes}/>
@@ -512,6 +512,10 @@ RSpec.describe IsoDoc::Ogc do
     expect(image_points("width='auto' height='100'")).to eq([223, 75])
     width, height = image_points("width='auto' height='auto'")
     expect(width.fdiv(height)).to be_within(0.05).of(1511 / 506.0)
+  end
+
+  it "caps a tall picture's height to the page" do
+    expect(image_points("width='100' height='2000'")).to eq([27, 550])
   end
 
   it "goes on without a picture file that is missing" do
@@ -631,7 +635,7 @@ RSpec.describe IsoDoc::Ogc do
               </sections>
               </iso-standard>
     INPUT
-    presxml = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    presxml = Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     word = word_parts(presxml).fetch("document")
     links = word.xpath("//hyperlink[starts-with(@anchor,'_Toc') or .//instrText]")
@@ -737,8 +741,8 @@ RSpec.describe IsoDoc::Ogc do
 
   context "when reusing a DOCX adapter" do
     let(:adapter) do
-      require "isodoc/ogc/docx/adapter"
-      IsoDoc::Ogc::Docx::Adapter.new
+      require "metanorma/ogc/docx/adapter"
+      Metanorma::Ogc::Docx::Adapter.new
     end
     let(:model) { Metanorma::Iso::Document::Root.from_xml(presentation("white-paper")) }
 

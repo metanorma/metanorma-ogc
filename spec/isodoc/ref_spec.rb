@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc::Ogc do
+RSpec.describe Metanorma::Ogc do
   it "processes IsoXML bibliographies" do
     input = <<~INPUT
           <iso-standard xmlns="http://riboseinc.com/isoxml">
@@ -1099,7 +1099,7 @@ RSpec.describe IsoDoc::Ogc do
        </iso-standard>
     OUTPUT
 
-    pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
           .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove

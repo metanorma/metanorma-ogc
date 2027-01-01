@@ -89,16 +89,16 @@ RSpec.describe Metanorma::Ogc::Processor do
     end
 
     def spy_on_docx_adapter
-      require "isodoc/ogc/docx/adapter"
+      require "metanorma/ogc/docx/adapter"
 
-      adapter = instance_spy(IsoDoc::Ogc::Docx::Adapter)
-      allow(IsoDoc::Ogc::Docx::Adapter).to receive(:new).and_return(adapter)
+      adapter = instance_spy(Metanorma::Ogc::Docx::Adapter)
+      allow(Metanorma::Ogc::Docx::Adapter).to receive(:new).and_return(adapter)
       adapter
     end
 
     it "uses the ISO-based OGC adapter for standalone conversion" do
       adapter = spy_on_docx_adapter
-      expect(IsoDoc::Ogc::Docx::Adapter).to be < IsoDoc::Iso::Docx::Adapter
+      expect(Metanorma::Ogc::Docx::Adapter).to be < Metanorma::Iso::Docx::Adapter
       converter = Metanorma::Ogc::Converter.new(:ogc, {}).doc_converter(nil)
       converter.convert("in.presentation.xml", nil, false, "out.docx")
       expect(adapter).to have_received(:convert)
@@ -127,7 +127,7 @@ RSpec.describe Metanorma::Ogc::Processor do
     end
 
     it "uses one writer when a compile requests both Word formats" do
-      converter = IsoDoc::Ogc::Docx::Converter
+      converter = Metanorma::Ogc::Docx::Converter
       allow(converter).to receive(:new).and_call_original
       compile_word(:doc, :docx) do |path|
         expect(converter).to have_received(:new).once

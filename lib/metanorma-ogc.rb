@@ -1,6 +1,5 @@
 require "metanorma/ogc"
-require "asciidoctor"
-require "isodoc/ogc"
+require "metanorma/ogc/presentation"
 require "metanorma-core"
 
 if defined? Metanorma::Registry

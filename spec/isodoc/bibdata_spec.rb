@@ -1,6 +1,6 @@
 require "spec_helper"
 
-RSpec.describe IsoDoc::Ogc do
+RSpec.describe Metanorma::Ogc do
   it "processes contributor" do
     input = <<~"INPUT"
       <ogc-standard xmlns="#{Metanorma::Ogc::DOCUMENT_NAMESPACE}">
@@ -87,7 +87,7 @@ RSpec.describe IsoDoc::Ogc do
           <sections/>
       </ogc-standard>
     OUTPUT
-    xml = Nokogiri::XML(IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    xml = Nokogiri::XML(Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
           .convert("test", input, true))
     xml.at("//xmlns:localized-strings").remove
     xml.at("//xmlns:metanorma-extension")&.remove
@@ -125,7 +125,7 @@ RSpec.describe IsoDoc::Ogc do
          <sections/>
        </ogc-standard>
     OUTPUT
-    xml = Nokogiri::XML(IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    xml = Nokogiri::XML(Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
           .convert("test", input, true))
     xml.at("//xmlns:localized-strings").remove
     xml.at("//xmlns:metanorma-extension")&.remove
@@ -137,7 +137,7 @@ RSpec.describe IsoDoc::Ogc do
     input = <<~"INPUT"
       <ogc-standard xmlns="#{Metanorma::Ogc::DOCUMENT_NAMESPACE}">
       <bibdata>
-      <date type="published">2021-12-16</date>
+      <date type="published"><on>2021-12-16</on></date>
       <status>
       <stage>approved</stage>
       </status>
@@ -152,7 +152,7 @@ RSpec.describe IsoDoc::Ogc do
     presxml = <<~OUTPUT
       <ogc-standard xmlns='https://standards.opengeospatial.org/document' type='presentation'>
          <bibdata>
-           <date type="published">2021-12-16</date>
+           <date type="published"><on>2021-12-16</on></date>
            <status>
              <stage language=''>published</stage>
              <stage language='en'>Published</stage>
@@ -165,7 +165,7 @@ RSpec.describe IsoDoc::Ogc do
          <sections/>
        </ogc-standard>
     OUTPUT
-    xml = Nokogiri::XML(IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    xml = Nokogiri::XML(Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
           .convert("test", input, true))
     xml.at("//xmlns:localized-strings").remove
     xml.at("//xmlns:metanorma-extension")&.remove
@@ -177,7 +177,7 @@ RSpec.describe IsoDoc::Ogc do
     input = <<~"INPUT"
       <ogc-standard xmlns="#{Metanorma::Ogc::DOCUMENT_NAMESPACE}">
       <bibdata>
-      <date type="issued">2021-12-15</date>
+      <date type="issued"><on>2021-12-15</on></date>
       <status>
       <stage>approved</stage>
       </status>
@@ -192,7 +192,7 @@ RSpec.describe IsoDoc::Ogc do
     presxml = <<~OUTPUT
       <ogc-standard xmlns='https://standards.opengeospatial.org/document' type='presentation'>
          <bibdata>
-           <date type="issued">2021-12-15</date>
+           <date type="issued"><on>2021-12-15</on></date>
            <status>
              <stage language=''>published</stage>
              <stage language='en'>Published</stage>
@@ -205,7 +205,7 @@ RSpec.describe IsoDoc::Ogc do
          <sections/>
        </ogc-standard>
     OUTPUT
-    xml = Nokogiri::XML(IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    xml = Nokogiri::XML(Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
           .convert("test", input, true))
     xml.at("//xmlns:localized-strings").remove
     xml.at("//xmlns:metanorma-extension")&.remove
@@ -257,7 +257,7 @@ RSpec.describe IsoDoc::Ogc do
          </ogc-standard>
     OUTPUT
 
-    pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
@@ -325,7 +325,7 @@ RSpec.describe IsoDoc::Ogc do
       </ogc-standard>
     OUTPUT
 
-    pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
@@ -406,7 +406,7 @@ RSpec.describe IsoDoc::Ogc do
        </ogc-standard>
     OUTPUT
 
-    pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
@@ -513,7 +513,7 @@ RSpec.describe IsoDoc::Ogc do
        </ogc-standard>
     OUTPUT
 
-    pres_output = IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    pres_output = Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
       .convert("test", input, true)
     xml = Nokogiri::XML(pres_output)
     xml.at("//xmlns:localized-strings").remove
@@ -833,7 +833,7 @@ RSpec.describe IsoDoc::Ogc do
           </annex>
        </ogc-standard>
     OUTPUT
-    xml = Nokogiri::XML(IsoDoc::Ogc::PresentationXMLConvert.new(presxml_options)
+    xml = Nokogiri::XML(Metanorma::Ogc::Presentation::XMLConvert.new(presxml_options)
           .convert("test", input, true))
     xml.at("//xmlns:localized-strings").remove
     xml.at("//xmlns:metanorma-extension")&.remove
