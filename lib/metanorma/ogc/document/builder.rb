@@ -111,13 +111,33 @@ module Metanorma
           "admonition-safety-precaution" => "rgb(79, 129, 189)",
         }.freeze
 
+        def build(document)
+          @bibdata_abstract = nil
+          root = super
+          refresh_citation_erefs
+          refresh_bibdata_abstract(root)
+          root
+        end
+
+        # The bibdata abstract copied during the preface assembly carries
+        # the footnote references assigned before the document-order
+        # renumbering; refresh its serialized copy once they are settled.
+        def apply_build_cleanups
+          renumber_footnotes(@bibdata_abstract) if @bibdata_abstract
+          super
+        end
+
+        def refresh_bibdata_abstract(root)
+          return unless @bibdata_abstract && root.bibdata
+
+          attach_bibdata_abstract(root, @bibdata_abstract)
+        end
+
         def build_body(root, body)
           root.preface ||= S::Preface.new
           root.sections ||= S::Sections.new
           root.sections.clause ||= []
           root.annex ||= []
-          root.bibliography ||= S::BibliographySection.new
-          root.bibliography.references ||= []
 
           prefetch_bibliography(body)
           register_document_terms(body)
@@ -141,6 +161,7 @@ module Metanorma
           end
           add_preface(root)
           sort_bibliography(root)
+          refresh_citation_erefs
           sort_annexes(root)
           add_boilerplate(root)
           root
@@ -364,6 +385,7 @@ module Metanorma
             bib_abstract = with_smartquotes_disabled do
               build_content_section(node, path, S::Abstract)
             end
+            @bibdata_abstract = bib_abstract
             attach_bibdata_abstract(root, bib_abstract)
           end
           if (node, path = items[:foreword])
@@ -485,11 +507,21 @@ module Metanorma
           clause = klass.new(id: "_#{Metanorma::Utils.random_uuid}")
           clause.obligation = obligation || "normative"
           clause.type = type if type && !type.empty?
+          clause.unnumbered = true if unnumbered_section?(node)
           anchor = authored_anchor(node)
           clause.anchor = anchor if anchor
           clause.title = title_element(node)
           add_section_children(clause, node, path, obligation: clause.obligation)
           clause
+        end
+
+        def unnumbered_section?(node)
+          return true if section_attr(node, "unnumbered") == "true"
+
+          options = section_attr(node, "options").to_s.split(/[ ,]/)
+          return true if options.include?("unnumbered")
+
+          section_style(node).to_s.start_with?("%unnumbered")
         end
 
         def build_content_section(node, path, klass)
@@ -504,29 +536,55 @@ module Metanorma
           anchor = authored_anchor(node)
           annex.anchor = anchor if anchor
           annex.obligation = section_obligation(node, default: "informative")
+          annex.unnumbered = true if unnumbered_section?(node)
           annex.title = title_element(node)
           if terms_title?(node)
             @terms_annex = annex
+            annex.obligation = "informative"
             add_terms_annex_content(annex, node, path)
           else
             add_section_children(annex, node, path, obligation: annex.obligation)
+          end
+          if Array(annex.references).any? && annex.title.nil?
+            annex.obligation = ""
+            annex.language = ""
+            annex.script = ""
           end
           annex
         end
 
         # OGC Cleanup#sort_annexes: the glossary annex (the annex holding
-        # terms) and the revision history annex move to the end, in that
-        # order.
+        # term entries) and the revision history annex move to the end, in
+        # that order. A terms-titled annex without term entries stays in
+        # place.
         def sort_annexes(root)
           annexes = Array(root.annex)
           return if annexes.size < 2
 
-          glossary = annexes.find { |a| a.equal?(@terms_annex) }
+          glossary = annexes.find do |annex|
+            annex.equal?(@terms_annex) && annex_terms?(annex)
+          end
           revision = annexes.find do |a|
             !a.equal?(glossary) && revision_history_annex?(a)
           end
-          rest = annexes - [glossary, revision].compact
-          root.annex = rest + [glossary, revision].compact
+          bibliography = annexes.find do |a|
+            !a.equal?(glossary) && !a.equal?(revision) &&
+              a.title.nil? && Array(a.references).any?
+          end
+          rest = annexes - [glossary, bibliography, revision].compact
+          root.annex = rest + [glossary, bibliography, revision].compact
+        end
+
+        def annex_terms?(annex)
+          Array(annex.terms).any? { |terms| terms_block_has_term?(terms) }
+        end
+
+        def terms_block_has_term?(terms)
+          return true if Array(terms.terms).any?
+
+          Array(terms.term_sections).any? do |nested|
+            terms_block_has_term?(nested)
+          end
         end
 
         def revision_history_annex?(annex)
@@ -586,12 +644,12 @@ module Metanorma
                 %w[bibliography normative-references].include?(
                   section_style(child),
                 )
-              add_bibliography(@root, child, at)
+              add_bibliography(parent, child, at)
             elsif child.is_a?(CORE::SectionElement)
               append_section(parent, child, at, obligation,
                              terms_names: terms_names)
             elsif child.is_a?(CORE::Bibliography)
-              add_bibliography(@root, child, at)
+              add_bibliography(parent, child, at)
             else
               block(parent, child, at)
             end
@@ -628,8 +686,10 @@ module Metanorma
               title = C::Inline::TitleWithAnnotationElement.new(
                 id: "_#{Metanorma::Utils.random_uuid}",
               )
-              inline_content(title, node, "document/title",
-                             children: title_children)
+              with_smartquotes_state do
+                inline_content(title, node, "document/title",
+                               children: title_children)
+              end
               return title
             end
             text = section_title(node)
@@ -788,10 +848,12 @@ module Metanorma
         # element's anchor, while its id is a generated UUID.
         def paragraph(node, path, authored: true, children: nil)
           para = super
-          anchor = node.id.to_s
-          unless anchor.empty?
-            para.anchor = anchor
-            para.id = "_#{Metanorma::Utils.random_uuid}"
+          if node.is_a?(CORE::ParagraphBlock)
+            anchor = node.id.to_s
+            unless anchor.empty?
+              para.anchor = anchor
+              para.id = "_#{Metanorma::Utils.random_uuid}"
+            end
           end
           para
         end
@@ -895,14 +957,14 @@ module Metanorma
           end
         end
 
-        def add_requirement(parent, node, path)
+        def add_requirement(parent, node, path, nested: false)
           role = requirement_role(node).to_s
           element = REQUIREMENT_ROLES.fetch(role, "requirement")
-          model = requirement_model(node, role, element, path)
+          model = requirement_model(node, role, element, path, nested: nested)
           append(parent, element, model)
         end
 
-        def requirement_model(node, role, element, path)
+        def requirement_model(node, role, element, path, nested: false)
           klass = case element
                   when "recommendation" then B::RecommendationModel
                   when "permission" then B::PermissionModel
@@ -912,9 +974,15 @@ module Metanorma
                             model: "ogc")
           anchor = authored_anchor(node)
           model.anchor = anchor if anchor
-          type = unquote(element_attr(node, "type")) ||
-            REQUIREMENT_TYPES[role]
-          model.type = type if type && element == "requirement"
+          type = unquote(element_attr(node, "type"))
+          if nested
+            type = REQUIREMENT_TYPES[role] if
+              %w[requirement recommendation permission].include?(element)
+          elsif type.to_s.empty? &&
+              !%w[requirement recommendation permission].include?(role)
+            type = REQUIREMENT_TYPES[role]
+          end
+          model.type = type if type && !type.empty?
           model.obligation = unquote(element_attr(node, "obligation")) if
             element_attr(node, "obligation")
           populate_requirement(model, node, path)
@@ -937,18 +1005,47 @@ module Metanorma
           content.each_with_index do |child, index|
             add_requirement_content(model, child, "#{path}/content/#{index}")
           end
+          attribute_requirement_metadata(node).each do |key, value|
+            add_requirement_metadata(model, key, value)
+          end
           reorder_requirement_metadata(model)
           model
+        end
+
+        # The requirement metadata the AsciiDoc block attributes carry:
+        # `subject="..."` and the semicolon-separated `inherit="..."`, in
+        # their source attribute order.
+        def attribute_requirement_metadata(node)
+          pairs = []
+          Array(node.element_attributes).each do |attribute|
+            name = attribute.name.to_s
+            value = unquote(attribute.value)
+            next if value.to_s.empty?
+            next unless %w[subject inherit].include?(name)
+
+            if name == "subject"
+              pairs << ["subject", format_inline_text(value)]
+            else
+              value.to_s.split(";").map(&:strip).reject(&:empty?).each do |entry|
+                pairs << ["inherit", format_inline_text(entry)]
+              end
+            end
+          end
+          pairs
+        end
+
+        def format_inline_text(value)
+          with_smartquotes_state { smart_text(value.to_s) }
         end
 
         def reorder_requirement_metadata(model)
           order = Array(model.element_order)
           return if order.size < 2
 
-          head = REQUIREMENT_METADATA_HEAD.flat_map do |name|
-            order.select { |entry| entry.name.to_s == name }
+          head, rest = order.partition do |entry|
+            REQUIREMENT_METADATA_HEAD.include?(entry.name.to_s)
           end
-          model.element_order = head + (order - head)
+          model.element_order = head + rest
         end
 
         # The requirement block's `[%metadata]` definition list and its
@@ -1040,7 +1137,7 @@ module Metanorma
               append(model, "inherit", inherit_model)
             end
           elsif requirement_block?(child)
-            add_requirement(model, child, path)
+            add_requirement(model, child, path, nested: true)
           elsif component_block?(child)
             add_requirement_component(model, child, path)
           else
@@ -1300,22 +1397,66 @@ module Metanorma
         end
 
         def preferred_designation(name)
+          plain_designation(name)
+        end
+
+        def plain_designation(value)
+          text = with_smartquotes_state { smart_text(value.to_s) }
           T::Designation.new(
             expression: T::TermExpression.new(
-              name: [T::TermNameElement.new(text: [name.to_s])],
+              name: [T::TermNameElement.new(text: [text])],
             ),
           )
         end
 
+        # The Metanorma term designation macros `preferred:[...]`,
+        # `alt:[...]`, `admitted:[...]` and `deprecated:[...]`: the CoreModel
+        # carries them as a paragraph of typed TermElements whose own
+        # format_type names the designation status.
+        def term_designation_paragraph?(node)
+          return false unless node.is_a?(CORE::ParagraphBlock)
+
+          children = Array(node.children).reject do |child|
+            child.is_a?(CORE::TextContent) && child.text.to_s.strip.empty?
+          end
+          return false if children.empty?
+
+          children.all? do |child|
+            child.is_a?(CORE::TermElement) &&
+              term_designation_format?(child.format_type.to_s)
+          end
+        end
+
+        def term_designation_format?(format)
+          %w[preferred alt admitted deprecated].include?(format)
+        end
+
+        def collect_term_designations(paragraph, preferred, admitted,
+                                      deprecates)
+          Array(paragraph.children).each do |child|
+            next unless child.is_a?(CORE::TermElement)
+
+            designation = plain_designation(child.content.to_s)
+            case child.format_type.to_s
+            when "preferred" then preferred << designation
+            when "alt", "admitted" then admitted << designation
+            when "deprecated" then deprecates << designation
+            end
+          end
+        end
+
         # The term's children are assigned by their model slots; the term
-        # mapping orders them (preferred, definition, termnote, termexample,
-        # source) as the legacy cleanup does.
+        # mapping orders them (preferred, admitted, deprecates, definition,
+        # termnote, termexample, source) as the legacy cleanup does.
         def add_term_body(term, node, path, name)
           direct = []
           definitions = []
           notes = []
           examples = []
           sources = []
+          preferred = []
+          admitted = []
+          deprecates = []
           flush = lambda do
             next if direct.empty?
 
@@ -1329,7 +1470,9 @@ module Metanorma
             next if comment?(child)
 
             at = "#{path}/children/#{index}"
-            if term_source_block?(child)
+            if term_designation_paragraph?(child)
+              collect_term_designations(child, preferred, admitted, deprecates)
+            elsif term_source_block?(child)
               flush.call
               source = build_term_source(child, at)
               sources << source if source
@@ -1347,7 +1490,10 @@ module Metanorma
             end
           end
           flush.call
-          term.preferred = [preferred_designation(name)]
+          preferred = [preferred_designation(name)] if preferred.empty?
+          term.preferred = preferred
+          term.admitted = admitted unless admitted.empty?
+          term.deprecates = deprecates unless deprecates.empty?
           term.definition = definitions unless definitions.empty?
           term.note = notes unless notes.empty?
           term.example = examples unless examples.empty?
@@ -1403,6 +1549,8 @@ module Metanorma
           )
           localities = term_source_localities(children.first, content)
           origin.locality_stack = localities unless localities.empty?
+          display = term_source_display_text(content)
+          origin.display_text = display if display
           source = T::TermSource.new(
             status: term_source_status(children),
             type: "authoritative",
@@ -1411,6 +1559,22 @@ module Metanorma
           modification = term_source_modification(children, path)
           source.modification = modification if modification
           source
+        end
+
+        # The reference display text the legacy origin cleanup leaves after
+        # the locality is read, as the origin's display-text.
+        def term_source_display_text(content)
+          text = content.to_s
+          return nil if text.empty?
+
+          remainder = ::Metanorma::Document::Builder::Locality.parse(text).text
+          return nil if remainder.empty?
+
+          display = C::Inline::DisplayTextElement.new
+          with_smartquotes_state do
+            append(display, "#text", smart_text(remainder))
+          end
+          display
         end
 
         def term_source_reference(first)
@@ -1440,24 +1604,41 @@ module Metanorma
         end
 
         def term_source_status(children)
-          text = term_source_modification_text(children)
-          text.empty? ? "identical" : "modified"
+          term_source_modification_children(children).empty? ?
+            "identical" : "modified"
         end
 
         def term_source_modification(children, path)
-          text = term_source_modification_text(children)
-          return nil if text.empty?
+          rest = term_source_modification_children(children)
+          return nil if rest.empty?
 
           modification = ::Metanorma::Document::Components::ReferenceElements::SourceModification.new
-          modification.p = [paragraph(CORE::ParagraphBlock.new(content: text),
+          modification.p = [paragraph(CORE::ParagraphBlock.new(children: rest),
                                      "#{path}/modification", authored: false)]
           modification
         end
 
-        def term_source_modification_text(children)
-          text = Array(children[1..]).grep(CORE::TextContent)
-            .map(&:text).join.strip
-          text.start_with?(",") ? text.delete_prefix(",").strip : text
+        # The modification text after the source cross reference as typed
+        # CoreModel inline children, with the separator comma the legacy
+        # text cleanup strips removed.
+        def term_source_modification_children(children)
+          rest = children[1..].to_a.dup
+          rest.each_index do |index|
+            child = rest[index]
+            break unless child.is_a?(CORE::TextContent)
+
+            text = child.text.to_s.sub(/\A[,\s]+/, "")
+            if text.empty?
+              rest[index] = nil
+              next
+            end
+
+            replacement = CORE::TextContent.new(text: text)
+            replacement.source_line = child.source_line if child.source_line
+            rest[index] = replacement
+            break
+          end
+          rest.compact
         end
 
         def term_note_block?(node)
@@ -1541,8 +1722,13 @@ module Metanorma
         def prefetch_bibliography(body)
           @resolved_entries = {}
           @bibitems = {}
+          @structured_bibitems = {}.compare_by_identity
           each_bibliography_entry(body, "document") do |entry, at|
-            resolve_entry(entry, entry.anchor_name || id(entry, at))
+            if structured_bibitem_section?(entry)
+              resolve_structured_bibitem(entry)
+            else
+              resolve_entry(entry, entry.anchor_name || id(entry, at))
+            end
           end
         end
 
@@ -1556,16 +1742,50 @@ module Metanorma
               Array(node.entries).each_with_index do |entry, i|
                 block.call(entry, "#{at}/entries/#{i}")
               end
+              each_bibliography_entry(node.children, "#{at}/children", &block)
             when CORE::BibliographyEntry
               block.call(node, at)
-            when CORE::SectionElement, CORE::Block
+            when CORE::SectionElement
+              if structured_bibitem_section?(node)
+                block.call(node, at)
+              else
+                each_bibliography_entry(node.children, "#{at}/children", &block)
+              end
+            when CORE::Block
               each_bibliography_entry(node.children, "#{at}/children", &block)
             end
           end
         end
 
+        def structured_bibitem_section?(node)
+          node.is_a?(CORE::SectionElement) &&
+            %w[%bibitem bibitem].include?(section_attr(node, "style").to_s)
+        end
+
+        def resolve_structured_bibitem(section)
+          @structured_bibitems ||= {}.compare_by_identity
+          @structured_bibitems[section] ||= begin
+            item = bibliography.resolve_structured_section(section)
+            anchor = item.anchor.to_s
+            unless anchor.empty?
+              @resolved_entries[anchor] ||= item if @resolved_entries
+              @bibitems[anchor] = item if @bibitems
+              track_refid(anchor)
+            end
+            item
+          end
+        end
+
         def add_bibliography(root, node, path)
           normative = bibliography_normative?(node)
+          container = if root.is_a?(S::AnnexSection) ||
+              root.is_a?(S::ClauseSection)
+                        root
+                      else
+                        root.bibliography ||= S::BibliographySection.new
+                        root.bibliography
+                      end
+          container.references ||= []
           section = S::StandardReferencesSection.new(
             id: "_#{Metanorma::Utils.random_uuid}",
             normative: normative,
@@ -1580,12 +1800,20 @@ module Metanorma
               resolve_entry(entry, entry.anchor_name || id(entry, "#{path}/#{i}"))
             end
             add_normative_preface(section) if normative
+            Array(node.children).each_with_index do |child, i|
+              next if comment?(child)
+
+              if structured_bibitem_section?(child)
+                append(section, "bibitem",
+                       resolve_structured_bibitem(child))
+              end
+            end
           else
             has_boilerplate = add_bibliography_section_content(section, node,
                                                                path)
             add_normative_preface(section) if normative && !has_boilerplate
           end
-          append(root.bibliography, "references", section)
+          append(container, "references", section)
         end
 
         # OGC bibliography sections whose source is a `[bibliography]` section
@@ -1606,7 +1834,9 @@ module Metanorma
             next if comment?(child)
 
             at = "#{path}/children/#{index}"
-            if child.is_a?(CORE::BibliographyEntry)
+            if structured_bibitem_section?(child)
+              append(section, "bibitem", resolve_structured_bibitem(child))
+            elsif child.is_a?(CORE::BibliographyEntry)
               track_refid(child.anchor_name)
               append(section, "bibitem",
                      resolve_entry(child,
@@ -1708,7 +1938,11 @@ module Metanorma
         # bibliography is sorted (OGC first, then other standards, then
         # other references) and its metanorma numeric identifiers renumbered.
         def sort_bibliography(root)
-          Array(root.bibliography&.references).each do |references|
+          sections = Array(root.bibliography&.references).dup
+          Array(root.annex).each do |annex|
+            collect_annex_bibliography_sections(annex, sections)
+          end
+          sections.each do |references|
             next if references.normative
 
             items = Array(references.references)
@@ -1716,6 +1950,15 @@ module Metanorma
 
             references.references = items.sort_by { |item| ogc_biblio_key(item) }
             renumber_section_bibliography(references.references)
+          end
+        end
+
+        def collect_annex_bibliography_sections(node, out)
+          return if node.nil?
+
+          out.concat(Array(node.references))
+          Array(node.clause).each do |child|
+            collect_annex_bibliography_sections(child, out)
           end
         end
 
@@ -1737,7 +1980,7 @@ module Metanorma
           pubclass = ogc_pub_class(item)
           ids = ogc_biblio_ids(item)
           title = ogc_title_key(item)
-          sortkey3 = pubclass == 3 ? ogc_author_key(item) : nil
+          sortkey3 = pubclass == 3 ? ogc_author_key(item) : ogc_title_key(item)
           num = ids[:num].nil? ? ids[:abbrid].to_s :
             format("%09d", ids[:num].to_i)
           "#{pubclass} :: #{ids[:type]} :: #{sortkey3} :: #{num} :: " \
