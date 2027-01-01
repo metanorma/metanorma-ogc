@@ -129,14 +129,13 @@ module Metanorma
           bands
         end
 
-        # isodoc's docstage-box always prints all five rows.
         def ogc_docstage_rows(bibdata)
           docnumber = safe_attr(bibdata, :docnumber).to_s
 
           doctype = extract_doctype(bibdata).to_s
           type_display = doctype.strip.empty? ? "" : "OGC #{doctype.strip.split(/[\s-]+/).map(&:capitalize).join(' ')}"
 
-          subdoctype = safe_attr(safe_attr(bibdata, :ext), :subdoctype).to_s
+          subdoctype = safe_attr(safe_attr(bibdata, :ext), :subdoctype).to_s.strip
 
           stage = extract_stage(bibdata).to_s
 
@@ -146,10 +145,10 @@ module Metanorma
           [
             ["Document number", docnumber],
             ["Document type", type_display],
-            ["Document subtype", subdoctype.strip.empty? ? "" : subdoctype.strip.capitalize],
+            (["Document subtype", subdoctype.capitalize] unless subdoctype.empty?),
             ["Document stage", stage],
             ["Document language", OGC_LANGUAGES.fetch(language.downcase, language)],
-          ]
+          ].compact
         end
 
         def ogc_cover_editors(bibdata)
