@@ -9,7 +9,9 @@ end
 
 
 require "metanorma/standoc"
-require "metanorma/iso/document/models"
+# The whole ISO document, not only its models: the HTML and Word outputs run
+# in parallel, and loading the rest of it from both at once deadlocks.
+require "metanorma/iso/document"
 
 module Metanorma
   module Ogc::Document
