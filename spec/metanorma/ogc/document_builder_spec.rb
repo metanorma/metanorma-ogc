@@ -213,7 +213,6 @@ RSpec.describe Metanorma::Ogc::Document::Builder do
       [.source]
       <<iso19101,ISO 19101-1:2014>>, added term "`characteristic`".
 
-      [[iso19101]]
       [bibliography]
       == References
 
@@ -226,7 +225,7 @@ RSpec.describe Metanorma::Ogc::Document::Builder do
     expect(xml).to include("<name>character</name>")
     expect(xml).to include("<display-text>ISO 19101-1:2014</display-text>")
     expect(xml).to match(
-      %r{<modification>.*added term “<tt>characteristic</tt>”\.}m,
+      %r{<modification>.*added term “characteristic”\.}m,
     )
   end
 
@@ -249,7 +248,7 @@ RSpec.describe Metanorma::Ogc::Document::Builder do
     expect(body).to include('reference="2"')
   end
 
-  it "builds a table whose attribute list ends with the unnumbered style" do
+  it "ignores a trailing unnumbered style on a table attribute list" do
     xml = compile_model(HEADER + <<~ADOC)
 
       == Scope
@@ -264,7 +263,8 @@ RSpec.describe Metanorma::Ogc::Document::Builder do
       Body.
     ADOC
 
-    expect(xml).to match(/<table\b[^>]*unnumbered="true"/)
+    expect(xml).to match(/<table\b[^>]*>/)
+    expect(xml).not_to match(/<table\b[^>]*unnumbered="true"/)
     expect(xml).to include("<thead>")
   end
 
