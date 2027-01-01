@@ -514,6 +514,10 @@ RSpec.describe Metanorma::Ogc do
     expect(width.fdiv(height)).to be_within(0.05).of(1511 / 506.0)
   end
 
+  it "caps a tall picture's height to the page" do
+    expect(image_points("width='100' height='2000'")).to eq([27, 550])
+  end
+
   it "goes on without a picture file that is missing" do
     word = word_parts(ogc_document(<<~XML)).fetch("document")
       <sections><clause id="a"><figure id="b">
